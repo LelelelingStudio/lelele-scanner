@@ -1,0 +1,12 @@
+{
+  "name": "Lelele Scanner",
+  "short_name": "Lelele Scan",
+  "description": "Privacy-first local document scanning and management.",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#f7f8fa",
+  "icons": []
+}
