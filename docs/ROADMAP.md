@@ -1,0 +1,56 @@
+# Roadmap
+
+## Phase 1 — Foundation
+- [x] Repository, GPL-3.0 license, project overview
+- [x] Vite + TypeScript application shell
+- [x] Responsive bilingual starting interface
+- [ ] Theme and locale persistence hardening
+- [ ] IndexedDB schema and migrations
+- [ ] PWA shell and offline tests
+
+## Phase 2 — Scanner
+- [ ] Camera lifecycle and permission UX
+- [ ] Image import pipeline
+- [ ] Page-edge detection
+- [ ] Manual corner adjustment
+- [ ] Auto-capture stability checks and manual override
+- [ ] Multi-page scan sessions
+
+## Phase 3 — Image editor
+- [ ] Non-destructive crop and perspective correction
+- [ ] Rotation and filters
+- [ ] Undo/redo and restore original
+
+## Phase 4 — OCR
+- [ ] Replaceable OCR engine interface
+- [ ] Tesseract.js integration and license review
+- [ ] On-demand language data
+- [ ] Worker execution and cancellation
+- [ ] OCR layout and text search
+
+## Phase 5 — Document library
+- [ ] Documents, pages, folders, and tags
+- [ ] Autosave and crash recovery
+- [ ] Search, sort, and batch operations
+
+## Phase 6 — Export and backup
+- [ ] Image-only PDF
+- [ ] Searchable PDF text layer
+- [ ] TXT and image export
+- [ ] Versioned .lelelescanner container
+- [ ] Import validation and recovery
+
+## Phase 7 — Advanced scanning
+- [ ] Book spreads and spine detection
+- [ ] ID/card templates
+- [ ] Receipt capture
+
+## Phase 8 — Quality
+- [ ] Offline and browser compatibility tests
+- [ ] Large-document performance tests
+- [ ] Privacy, security, and accessibility review
+
+## Phase 9 — Release
+- [ ] Third-party license inventory
+- [ ] Release checklist and user documentation
+- [ ] Versioned release and deployment
