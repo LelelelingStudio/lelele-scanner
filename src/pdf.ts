@@ -39,16 +39,6 @@ function ascii(value: string): Uint8Array {
   return new TextEncoder().encode(value);
 }
 
-function joinBytes(parts: Uint8Array[]): Uint8Array {
-  const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    result.set(part, offset);
-    offset += part.length;
-  }
-  return result;
-}
-
 function buildPdf(pages: PdfPageImage[]): Blob {
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [0];
@@ -105,7 +95,14 @@ function buildPdf(pages: PdfPageImage[]): Blob {
   }
   xref += `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
   append(ascii(xref));
-  return new Blob(chunks, { type: "application/pdf" });
+  const pdfBuffer = new ArrayBuffer(byteLength);
+  const pdfBytes = new Uint8Array(pdfBuffer);
+  let outputOffset = 0;
+  for (const chunk of chunks) {
+    pdfBytes.set(chunk, outputOffset);
+    outputOffset += chunk.length;
+  }
+  return new Blob([pdfBuffer], { type: "application/pdf" });
 }
 
 export async function exportImagesToPdf(records: LocalImage[]): Promise<void> {
