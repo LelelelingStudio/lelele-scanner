@@ -19,4 +19,4 @@
 Camera access requires HTTPS or localhost and explicit user permission. Offline behavior begins only after the app shell and required optional assets have been cached. Browser storage is quota-limited and is not a permanent backup.
 
 ## Current status
-The repository currently contains a Vite/TypeScript shell and a responsive bilingual landing workspace. Scanner, OCR, persistence, export, and backup engines are planned, not yet implemented.
+The repository now includes a bilingual local image workspace. Users can import multiple image files, persist them in IndexedDB, view previews, download originals, and delete local records. Camera scanning, image correction, OCR, PDF export, and backup engines are still planned.
