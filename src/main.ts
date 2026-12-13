@@ -238,7 +238,7 @@ async function captureCameraFrame(): Promise<void> {
       grid.prepend(card);
     }
     if (count) {
-      const match = count.textContent?.match(/^(\\d+)\\s*\\/\\s*(\\d+)/);
+      const match = count.textContent?.match(/^([0-9]+)\s*\/\s*([0-9]+)/);
       if (match) {
         const visible = Number(match[1]) + (matchesSearch ? 1 : 0);
         const total = Number(match[2]) + 1;
