@@ -170,7 +170,12 @@ async function startCamera(): Promise<void> {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      video: {
+        facingMode: { ideal: cameraFacing },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30, max: 30 }
+      }
     });
     if (requestId !== cameraRequestId) {
       stream.getTracks().forEach((track) => track.stop());
@@ -219,9 +224,30 @@ async function captureCameraFrame(): Promise<void> {
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not encode camera frame.")), "image/jpeg", 0.92);
     });
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    await saveImages([new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" })]);
+    const file = new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" });
+    const [savedRecord] = await saveImages([file]);
+
+    // Update the visible library incrementally instead of reloading every stored image blob.
+    const grid = document.querySelector<HTMLDivElement>("#image-grid");
+    const count = document.querySelector<HTMLSpanElement>("#image-count");
+    const query = librarySearch.trim().toLocaleLowerCase();
+    const matchesSearch = !query || savedRecord.name.toLocaleLowerCase().includes(query);
+    if (grid && count && matchesSearch) {
+      const card = createImageCard(savedRecord, t, ocrLanguage);
+      grid.querySelector(".empty-state")?.remove();
+      grid.prepend(card);
+    }
+    if (count) {
+      const match = count.textContent?.match(/^(\\d+)\\s*\\/\\s*(\\d+)/);
+      if (match) {
+        const visible = Number(match[1]) + (matchesSearch ? 1 : 0);
+        const total = Number(match[2]) + 1;
+        count.textContent = `${visible} / ${total} ${t.count}`;
+      } else {
+        count.textContent = `1 / 1 ${t.count}`;
+      }
+    }
     setStatus(t.cameraSaved);
-    await refreshLibrary();
   } catch (error) {
     console.error(error);
     setStatus(t.cameraCaptureFailed);
