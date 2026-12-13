@@ -72,3 +72,18 @@ html[data-theme=system]{color-scheme:light}
 /* Persisted non-destructive image orientation controls */
 .image-preview{transform-origin:center center;transition:transform .16s ease}
 .image-card .image-actions{align-items:center}
+
+
+/* Keep the everyday document workflow clear; advanced controls stay collapsed. */
+.library-tools{gap:10px}
+.export-library-button{padding:9px 13px;font-size:11px;font-weight:700;cursor:pointer}
+.advanced-settings{margin:-6px 0 18px;color:var(--muted);font-size:11px}
+.advanced-settings summary,.card-advanced summary{cursor:pointer;user-select:none;list-style:none}
+.advanced-settings summary::-webkit-details-marker,.card-advanced summary::-webkit-details-marker{display:none}
+.advanced-settings summary:before,.card-advanced summary:before{content:"＋";display:inline-block;margin-right:7px;color:var(--accent);font-weight:700}
+.advanced-settings[open] summary:before,.card-advanced[open] summary:before{content:"−"}
+.advanced-settings .ocr-language-control{display:inline-flex;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.card-advanced{padding:0 12px 12px}
+.card-advanced summary{display:inline-flex;align-items:center;min-height:30px;color:var(--muted);font-size:10px}
+.card-advanced .image-actions{padding:8px 0 0}
+@media(max-width:560px){.library-tools{display:grid;grid-template-columns:1fr auto}.library-search{grid-column:1/-1;order:0}.export-library-button{justify-self:end}.image-actions{gap:6px}}
