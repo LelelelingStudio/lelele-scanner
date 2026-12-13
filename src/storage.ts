@@ -8,6 +8,7 @@ export interface LocalImage {
   ocrText?: string;
   ocrLanguage?: string;
   ocrUpdatedAt?: number;
+  ocrLines?: Array<{ text: string; left: number; top: number; right: number; bottom: number }>;
   rotation?: number;
   flipX?: boolean;
   flipY?: boolean;
@@ -80,7 +81,8 @@ export async function getImages(): Promise<LocalImage[]> {
 export async function saveImageOcr(
   id: string,
   text: string,
-  language: string
+  language: string,
+  lines?: Array<{ text: string; left: number; top: number; right: number; bottom: number }>
 ): Promise<void> {
   const database = await openDatabase();
   try {
@@ -99,7 +101,8 @@ export async function saveImageOcr(
           ...record,
           ocrText: text,
           ocrLanguage: language,
-          ocrUpdatedAt: Date.now()
+          ocrUpdatedAt: Date.now(),
+          ocrLines: lines ?? []
         });
       };
 
