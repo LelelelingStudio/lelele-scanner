@@ -10,7 +10,15 @@ const copy = {
     eyebrow: "了了了岭工作室 · 开源项目",
     title: "你的本地文档工作台",
     intro: "导入纸质文件照片，在本地整理和管理。图片保存在当前浏览器中，不会上传到项目服务器。",
-    scan: "摄像头扫描（开发中）",
+    scan: "摄像头扫描",
+    cameraTitle: "摄像头扫描", cameraClose: "关闭", cameraSwitch: "切换摄像头", cameraCapture: "拍摄并保存",
+    cameraStarting: "正在请求摄像头权限…", cameraReady: "摄像头已就绪。将文档放入画面后拍摄。",
+    cameraSaved: "照片已保存到本地文档库。", cameraUnavailable: "当前浏览器不支持摄像头访问。",
+    cameraSecure: "摄像头需要在 HTTPS 或 localhost 页面中使用。",
+    cameraDenied: "摄像头权限被拒绝。请在浏览器网站设置中允许摄像头访问。",
+    cameraMissing: "没有找到可用摄像头。", cameraBusy: "摄像头无法启动，可能正被其他应用占用。",
+    cameraFailed: "摄像头启动失败，请检查设备和浏览器权限。", cameraCaptureFailed: "拍摄失败，请重试。",
+    cameraNoFrame: "摄像头画面尚未准备好，请稍候。",
     import: "导入图片",
     library: "我的图片",
     emptyTitle: "这里还没有图片",
@@ -54,7 +62,15 @@ const copy = {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
     title: "Your local document workspace",
     intro: "Import photos of paper documents and organize them locally. Images stay in this browser and are not uploaded to the project server.",
-    scan: "Camera scanning (in development)",
+    scan: "Scan with camera",
+    cameraTitle: "Camera scanner", cameraClose: "Close", cameraSwitch: "Switch camera", cameraCapture: "Capture and save",
+    cameraStarting: "Requesting camera permission…", cameraReady: "Camera is ready. Place the document in view and capture it.",
+    cameraSaved: "Photo saved to your local library.", cameraUnavailable: "This browser does not support camera access.",
+    cameraSecure: "Camera access requires an HTTPS or localhost page.",
+    cameraDenied: "Camera permission was denied. Allow camera access in your browser's site settings.",
+    cameraMissing: "No available camera was found.", cameraBusy: "The camera could not start. It may be in use by another app.",
+    cameraFailed: "Could not start the camera. Check your device and browser permissions.",
+    cameraCaptureFailed: "Capture failed. Please try again.", cameraNoFrame: "The camera is not ready yet. Please wait a moment.",
     import: "Import images",
     library: "My images",
     emptyTitle: "No images yet",
@@ -105,11 +121,111 @@ let theme: Theme = storedTheme === "light" || storedTheme === "dark" || storedTh
   ? storedTheme
   : "system";
 let imageUrls: string[] = [];
+let cameraStream: MediaStream | null = null;
+let cameraFacing: "environment" | "user" = "environment";
+let cameraRequestId = 0;
 let librarySearch = "";
 const storedOcrLanguage = localStorage.getItem("lelele-ocr-language");
 let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLanguage === "eng"
   ? storedOcrLanguage
   : "chi_sim+eng";
+
+function stopCameraStream(): void {
+  cameraRequestId += 1;
+  cameraStream?.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  const video = document.querySelector<HTMLVideoElement>("#camera-video");
+  if (video) video.srcObject = null;
+}
+
+function closeCamera(): void {
+  stopCameraStream();
+  document.querySelector<HTMLElement>("#camera-panel")?.classList.add("hidden");
+}
+
+async function startCamera(): Promise<void> {
+  const t = copy[locale];
+  const panel = document.querySelector<HTMLElement>("#camera-panel");
+  const video = document.querySelector<HTMLVideoElement>("#camera-video");
+  const capture = document.querySelector<HTMLButtonElement>("#camera-capture");
+  if (!panel || !video || !capture) return;
+
+  stopCameraStream();
+  const requestId = cameraRequestId;
+  panel.classList.remove("hidden");
+  capture.disabled = true;
+  setStatus(t.cameraStarting);
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    panel.classList.add("hidden");
+    setStatus(t.cameraUnavailable);
+    return;
+  }
+  if (!window.isSecureContext) {
+    panel.classList.add("hidden");
+    setStatus(t.cameraSecure);
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    if (requestId !== cameraRequestId) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    cameraStream = stream;
+    video.srcObject = stream;
+    await video.play();
+    if (requestId === cameraRequestId) {
+      capture.disabled = false;
+      setStatus(t.cameraReady);
+    }
+  } catch (error) {
+    if (requestId !== cameraRequestId) return;
+    console.error(error);
+    panel.classList.add("hidden");
+    const name = error instanceof DOMException ? error.name : "";
+    if (name === "NotAllowedError" || name === "SecurityError") setStatus(t.cameraDenied);
+    else if (name === "NotFoundError" || name === "DevicesNotFoundError") setStatus(t.cameraMissing);
+    else if (name === "NotReadableError" || name === "TrackStartError") setStatus(t.cameraBusy);
+    else setStatus(t.cameraFailed);
+  }
+}
+
+async function captureCameraFrame(): Promise<void> {
+  const t = copy[locale];
+  const video = document.querySelector<HTMLVideoElement>("#camera-video");
+  const capture = document.querySelector<HTMLButtonElement>("#camera-capture");
+  if (!video || !capture || !cameraStream) return;
+  if (!video.videoWidth || !video.videoHeight) {
+    setStatus(t.cameraNoFrame);
+    return;
+  }
+  capture.disabled = true;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D context is unavailable.");
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not encode camera frame.")), "image/jpeg", 0.92);
+    });
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    await saveImages([new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" })]);
+    setStatus(t.cameraSaved);
+    await refreshLibrary();
+  } catch (error) {
+    console.error(error);
+    setStatus(t.cameraCaptureFailed);
+  } finally {
+    if (cameraStream) capture.disabled = false;
+  }
+}
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -279,6 +395,7 @@ async function refreshLibrary(): Promise<void> {
 }
 
 function render(): void {
+  closeCamera();
   clearImageUrls();
   const t = copy[locale];
   document.documentElement.lang = locale;
@@ -302,10 +419,15 @@ function render(): void {
           <p class="intro">${t.intro}</p>
           <div class="actions">
             <button class="primary" id="import">${t.import}</button>
-            <button class="secondary" id="scan" disabled title="${t.scan}">${t.scan}</button>
+            <button class="secondary" id="scan" type="button">${t.scan}</button>
             <input id="files" type="file" accept="image/*" multiple hidden>
           </div>
           <p class="status" id="status" aria-live="polite"></p>
+          <section class="camera-panel hidden" id="camera-panel" aria-label="${t.cameraTitle}">
+            <div class="camera-panel-heading"><h2>${t.cameraTitle}</h2><button class="small-button" id="camera-close" type="button">${t.cameraClose}</button></div>
+            <video id="camera-video" autoplay muted playsinline></video>
+            <div class="camera-controls"><button class="small-button" id="camera-switch" type="button">${t.cameraSwitch}</button><button class="primary" id="camera-capture" type="button" disabled>${t.cameraCapture}</button></div>
+          </section>
         </section>
         <section class="library-section">
           <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><span id="image-count" class="image-count">…</span></div></div>
@@ -339,6 +461,13 @@ function render(): void {
       void refreshLibrary();
     });
   }
+  document.querySelector<HTMLButtonElement>("#scan")?.addEventListener("click", () => { void startCamera(); });
+  document.querySelector<HTMLButtonElement>("#camera-close")?.addEventListener("click", closeCamera);
+  document.querySelector<HTMLButtonElement>("#camera-switch")?.addEventListener("click", () => {
+    cameraFacing = cameraFacing === "environment" ? "user" : "environment";
+    void startCamera();
+  });
+  document.querySelector<HTMLButtonElement>("#camera-capture")?.addEventListener("click", () => { void captureCameraFrame(); });
   document.querySelector<HTMLButtonElement>("#import")?.addEventListener("click", () => {
     document.querySelector<HTMLInputElement>("#files")?.click();
   });
