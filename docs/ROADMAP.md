@@ -27,8 +27,10 @@
 - [x] On-demand language data loading and browser-side caching (provided by Tesseract.js)
 - [x] Worker-based recognition with progress reporting
 - [x] Persist OCR text with local image records
-- [ ] Cancellation and retry controls
-- [ ] OCR layout, text editing, and full-library text search
+- [ ] Cancellation controls
+- [x] Retry by running recognition again
+- [ ] OCR layout and text editing
+- [x] Search filenames and recognized OCR text in the local library
 
 ## Phase 5 — Document library
 - [ ] Documents, pages, folders, and tags
