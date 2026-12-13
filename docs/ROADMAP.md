@@ -39,7 +39,7 @@
 - [ ] Search, sort, and batch operations
 
 ## Phase 6 — Export and backup
-- [ ] Image-only PDF (core export priority)
+- [x] Local multi-image PDF export with saved rotation and flip settings
 - [ ] Searchable PDF text layer
 - [ ] TXT and image export
 - [ ] Versioned .lelelescanner container
