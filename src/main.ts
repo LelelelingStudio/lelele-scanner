@@ -60,7 +60,7 @@ const copy = {
     englishOnly: "仅英文",
     searchPlaceholder: "搜索文件名或识别出的文字…",
     noSearchResults: "没有找到匹配的图片或文字。",
-    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出图片 PDF", exportSearchablePdf: "导出可搜索 PDF", pdfPreparing: "正在本地生成 PDF…", pdfSearchablePreparing: "正在生成可搜索 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfSearchableDone: "可搜索 PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。", pdfNeedsOcr: "请先识别所有图片，再导出可搜索 PDF。",
+    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出图片 PDF", exportSearchablePdf: "导出 PDF", pdfPreparing: "正在整理文档并生成 PDF…", pdfSearchablePreparing: "正在生成可搜索 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfSearchableDone: "可搜索 PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。", pdfNeedsOcr: "请先识别所有图片，再导出可搜索 PDF。",
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -114,7 +114,7 @@ const copy = {
     englishOnly: "English only",
     searchPlaceholder: "Search filenames or recognized text…",
     noSearchResults: "No matching images or text found.",
-    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",     exportPdf: "Export image PDF", exportSearchablePdf: "Export searchable PDF", pdfPreparing: "Creating PDF locally…", pdfSearchablePreparing: "Creating searchable PDF…", pdfDone: "PDF created; download started.", pdfSearchableDone: "Searchable PDF created; download started.", pdfFailed: "PDF export failed. Check image readability and available device storage.", pdfNeedsOcr: "Recognize text on every image before exporting a searchable PDF.",
+    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",     exportPdf: "Export image PDF", exportSearchablePdf: "Export PDF", pdfPreparing: "Preparing document and creating PDF…", pdfSearchablePreparing: "Creating searchable PDF…", pdfDone: "PDF created; download started.", pdfSearchableDone: "Searchable PDF created; download started.", pdfFailed: "PDF export failed. Check image readability and available device storage.", pdfNeedsOcr: "Recognize text on every image before exporting a searchable PDF.",
   }
 } as const;
 
@@ -620,7 +620,7 @@ function render(): void {
             <button class="primary" id="import">${t.import}</button>
             <button class="secondary" id="scan" type="button">${t.scan}</button>
             <button class="secondary" id="export-pdf" type="button">${t.exportPdf}</button>
-            <button class="secondary" id="export-searchable-pdf" type="button">${t.exportSearchablePdf}</button>
+            
             <input id="files" type="file" accept="image/*" multiple hidden>
           </div>
           <p class="status" id="status" aria-live="polite"></p>
@@ -668,24 +668,15 @@ function render(): void {
     setStatus(t.pdfPreparing);
     try {
       const records = await getImages();
-      await exportImagesToPdf(records);
-      setStatus(t.pdfDone);
-    } catch (error) {
-      console.error(error);
-      setStatus(t.pdfFailed);
-    } finally {
-      button.disabled = false;
-    }
-  });
-  document.querySelector<HTMLButtonElement>("#export-searchable-pdf")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget as HTMLButtonElement;
-    button.disabled = true;
-    setStatus(t.pdfSearchablePreparing);
-    try {
-      const records = await getImages();
-      if (!records.length || records.some((record) => !(record.ocrText ?? "").trim())) {
-        setStatus(t.pdfNeedsOcr);
-        return;
+      for (let index = 0; index < records.length; index++) {
+        const record = records[index];
+        if (record.ocrUpdatedAt) continue;
+        setStatus(`${t.ocrLoading} (${index + 1}/${records.length})`);
+        const result = await recognizeImage(record.blob, ocrLanguage);
+        await saveImageOcr(record.id, result.text, ocrLanguage, result.lines);
+        record.ocrText = result.text;
+        record.ocrLines = result.lines;
+        record.ocrUpdatedAt = Date.now();
       }
       await exportSearchablePdf(records);
       setStatus(t.pdfSearchableDone);
@@ -696,6 +687,7 @@ function render(): void {
       button.disabled = false;
     }
   });
+
   document.querySelector<HTMLButtonElement>("#scan")?.addEventListener("click", () => { void startCamera(); });
   document.querySelector<HTMLButtonElement>("#camera-close")?.addEventListener("click", closeCamera);
   document.querySelector<HTMLButtonElement>("#camera-switch")?.addEventListener("click", () => {
