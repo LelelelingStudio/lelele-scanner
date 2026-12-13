@@ -30,3 +30,12 @@ html[data-theme=system]{color-scheme:light}
 @media(max-width:900px){.image-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.workspace-heading{padding:42px 0 27px}.workspace-heading h1{font-size:36px}.image-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.image-preview{height:155px}.image-actions{padding-inline:9px;gap:6px}.small-button{font-size:9px;padding-inline:7px}}
 @media(max-width:390px){.image-grid{grid-template-columns:1fr}.image-preview{height:210px}.actions{flex-wrap:wrap}}
+
+
+/* OCR result panel */
+.ocr-result{border-top:1px solid var(--line);padding:12px 13px 14px}
+.ocr-result-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.ocr-result-heading strong{font-size:11px}
+.ocr-result-text{max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+.image-actions{flex-wrap:wrap}
+.ocr-result .small-button{flex:none}
