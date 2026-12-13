@@ -9,7 +9,8 @@
 - [ ] PWA shell and offline tests
 
 ## Phase 2 — Scanner
-- [ ] Camera lifecycle and permission UX
+- [x] Camera lifecycle, permission handling, and bilingual error feedback
+- [x] Live camera preview, front/rear camera switching, and manual capture to local storage
 - [x] Basic image import pipeline (multi-file selection and local persistence)
 - [ ] Page-edge detection
 - [ ] Manual corner adjustment
