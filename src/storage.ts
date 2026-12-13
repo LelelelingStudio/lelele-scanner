@@ -5,10 +5,13 @@ export interface LocalImage {
   size: number;
   createdAt: number;
   blob: Blob;
+  ocrText?: string;
+  ocrLanguage?: string;
+  ocrUpdatedAt?: number;
 }
 
 const DATABASE_NAME = "lelele-scanner";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "images";
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -36,7 +39,7 @@ function makeId(): string {
 
 export async function saveImages(files: File[]): Promise<LocalImage[]> {
   const database = await openDatabase();
-  const records = files.map((file) => ({
+  const records: LocalImage[] = files.map((file) => ({
     id: makeId(),
     name: file.name,
     type: file.type || "application/octet-stream",
@@ -66,6 +69,42 @@ export async function getImages(): Promise<LocalImage[]> {
       request.onerror = () => reject(request.error ?? new Error("Could not read local images."));
     });
     return records.sort((a, b) => b.createdAt - a.createdAt);
+  } finally {
+    database.close();
+  }
+}
+
+export async function saveImageOcr(
+  id: string,
+  text: string,
+  language: string
+): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(id);
+
+      request.onsuccess = () => {
+        const record = request.result as LocalImage | undefined;
+        if (!record) {
+          transaction.abort();
+          return;
+        }
+        store.put({
+          ...record,
+          ocrText: text,
+          ocrLanguage: language,
+          ocrUpdatedAt: Date.now()
+        });
+      };
+
+      request.onerror = () => reject(request.error ?? new Error("Could not read image for OCR update."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not save OCR text."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("OCR text update was cancelled."));
+    });
   } finally {
     database.close();
   }
