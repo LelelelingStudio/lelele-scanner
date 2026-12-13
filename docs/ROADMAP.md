@@ -40,7 +40,7 @@
 
 ## Phase 6 — Export and backup
 - [x] Local multi-image PDF export with saved rotation and flip settings
-- [ ] Searchable PDF text layer
+- [x] Searchable PDF text layer using locally stored OCR text and line positions
 - [ ] TXT and image export
 - [ ] Versioned .lelelescanner container
 - [ ] Import validation and recovery
