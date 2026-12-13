@@ -1,5 +1,6 @@
 import "./styles.css";
-import { deleteImage, getImages, saveImages, type LocalImage } from "./storage";
+import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
+import { recognizeImage } from "./ocr";
 
 type Locale = "zh-CN" | "en-US";
 type Theme = "light" | "dark" | "system";
@@ -31,7 +32,17 @@ const copy = {
     privacyTitle: "本地存储",
     privacyText: "图片使用浏览器 IndexedDB 保存。清除浏览器网站数据可能会删除这些图片，请定期下载备份。",
     footer: "由 了了了岭工作室 出品 · GNU GPL-3.0",
-    size: "大小"
+    size: "大小",
+    recognize: "识别文字",
+    recognizing: "正在识别",
+    ocrLoading: "正在加载 OCR 引擎和语言数据，首次使用可能需要一些时间…",
+    ocrDone: "文字识别完成，结果已保存在本地。",
+    ocrFailed: "识别失败。请检查网络连接后重试。",
+    ocrEmpty: "没有识别到文字。",
+    ocrResult: "识别结果",
+    copyText: "复制文字",
+    copied: "已复制识别文字。",
+    copyFailed: "复制失败，请检查浏览器权限。"
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -59,7 +70,17 @@ const copy = {
     privacyTitle: "Local storage",
     privacyText: "Images are stored in browser IndexedDB. Clearing this site's browser data may delete them, so download backups regularly.",
     footer: "Developed by Leleleling Studio · GNU GPL-3.0",
-    size: "Size"
+    size: "Size",
+    recognize: "Recognize text",
+    recognizing: "Recognizing",
+    ocrLoading: "Loading the OCR engine and language data. The first run may take a little while…",
+    ocrDone: "Text recognition complete. The result was saved locally.",
+    ocrFailed: "Recognition failed. Check your internet connection and try again.",
+    ocrEmpty: "No text was detected.",
+    ocrResult: "Recognized text",
+    copyText: "Copy text",
+    copied: "Recognized text copied.",
+    copyFailed: "Could not copy text. Check browser permissions."
   }
 } as const;
 
@@ -134,8 +155,63 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale]): HTMLElemen
     }
   });
 
-  actions.append(download, remove);
+  const recognize = document.createElement("button");
+  recognize.className = "small-button";
+  recognize.type = "button";
+  recognize.textContent = t.recognize;
+  recognize.addEventListener("click", async () => {
+    recognize.disabled = true;
+    recognize.textContent = t.ocrLoading;
+    setStatus(t.ocrLoading);
+    try {
+      const text = await recognizeImage(record.blob, (progress) => {
+        const percent = Math.round(progress.progress * 100);
+        recognize.textContent = progress.status === "recognizing text"
+          ? `${t.recognizing} ${percent}%`
+          : t.ocrLoading;
+      });
+      await saveImageOcr(record.id, text, "chi_sim+eng");
+      setStatus(text ? t.ocrDone : t.ocrEmpty);
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.ocrFailed);
+      recognize.disabled = false;
+      recognize.textContent = t.recognize;
+    }
+  });
+
+  actions.append(download, recognize, remove);
   card.append(preview, details, actions);
+
+  if (record.ocrText) {
+    const result = document.createElement("section");
+    result.className = "ocr-result";
+    const resultHeading = document.createElement("div");
+    resultHeading.className = "ocr-result-heading";
+    const resultTitle = document.createElement("strong");
+    resultTitle.textContent = t.ocrResult;
+    const copyText = document.createElement("button");
+    copyText.className = "small-button";
+    copyText.type = "button";
+    copyText.textContent = t.copyText;
+    copyText.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(record.ocrText ?? "");
+        setStatus(t.copied);
+      } catch (error) {
+        console.error(error);
+        setStatus(t.copyFailed);
+      }
+    });
+    resultHeading.append(resultTitle, copyText);
+    const text = document.createElement("pre");
+    text.className = "ocr-result-text";
+    text.textContent = record.ocrText;
+    result.append(resultHeading, text);
+    card.append(result);
+  }
+
   return card;
 }
 
