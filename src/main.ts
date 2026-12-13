@@ -162,13 +162,15 @@ function startEdgeDetection(video: HTMLVideoElement): void {
     edgeDetectionLastRun = time;
     sampleContext.drawImage(video, 0, 0, sample.width, sample.height);
     const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+    const gray = new Uint8Array(sample.width * sample.height);
+    for (let i = 0, p = 0; i < pixels.length; i += 4, p++) gray[p] = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
     let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
     let edgeCount = 0;
     for (let y = 2; y < sample.height - 2; y += 2) {
       for (let x = 2; x < sample.width - 2; x += 2) {
-        const at = (x: number, yy: number) => { const i = (yy * sample.width + x) * 4; return (pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114); };
-        const gx = -at(x - 1, y - 1) + at(x + 1, y - 1) - 2 * at(x - 1, y) + 2 * at(x + 1, y) - at(x - 1, y + 1) + at(x + 1, y + 1);
-        const gy = -at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1) + at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1);
+        const i = y * sample.width + x;
+        const gx = -gray[i - sample.width - 1] + gray[i - sample.width + 1] - 2 * gray[i - 1] + 2 * gray[i + 1] - gray[i + sample.width - 1] + gray[i + sample.width + 1];
+        const gy = -gray[i - sample.width - 1] - 2 * gray[i - sample.width] - gray[i - sample.width + 1] + gray[i + sample.width - 1] + 2 * gray[i + sample.width] + gray[i + sample.width + 1];
         if (Math.abs(gx) + Math.abs(gy) < 180) continue;
         edgeCount++;
         const sum = x + y, diff = x - y;
