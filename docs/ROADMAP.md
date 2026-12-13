@@ -12,7 +12,7 @@
 - [x] Camera lifecycle, permission handling, and bilingual error feedback
 - [x] Live camera preview, front/rear camera switching, and manual capture to local storage
 - [x] Basic image import pipeline (multi-file selection and local persistence)
-- [ ] Page-edge detection
+- [x] Experimental low-resolution live page-edge contour overlay (first-pass heuristic; accuracy tuning remains planned)
 - [ ] Manual corner adjustment
 - [ ] Auto-capture stability checks and manual override
 - [ ] Multi-page scan sessions
