@@ -18,9 +18,9 @@
 - [ ] Multi-page scan sessions
 
 ## Phase 3 — Image editor
+- [x] Persisted non-destructive 90° rotation and horizontal/vertical flipping
 - [ ] Non-destructive crop and perspective correction
-- [ ] Rotation and filters
-- [ ] Undo/redo and restore original
+- [ ] Filters, undo/redo, and restore original
 
 ## Phase 4 — OCR
 - [x] Initial OCR engine module using Tesseract.js
@@ -39,7 +39,7 @@
 - [ ] Search, sort, and batch operations
 
 ## Phase 6 — Export and backup
-- [ ] Image-only PDF
+- [ ] Image-only PDF (core export priority)
 - [ ] Searchable PDF text layer
 - [ ] TXT and image export
 - [ ] Versioned .lelelescanner container
