@@ -5,12 +5,12 @@
 - [x] Vite + TypeScript application shell
 - [x] Responsive bilingual starting interface
 - [ ] Theme and locale persistence hardening
-- [ ] IndexedDB schema and migrations
+- [x] Initial IndexedDB image store (schema migrations remain planned)
 - [ ] PWA shell and offline tests
 
 ## Phase 2 — Scanner
 - [ ] Camera lifecycle and permission UX
-- [ ] Image import pipeline
+- [x] Basic image import pipeline (multi-file selection and local persistence)
 - [ ] Page-edge detection
 - [ ] Manual corner adjustment
 - [ ] Auto-capture stability checks and manual override
