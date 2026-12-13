@@ -46,7 +46,9 @@ const copy = {
     ocrLanguage: "识别语言",
     mixedLanguage: "中文 + English",
     chineseOnly: "仅中文",
-    englishOnly: "仅英文"
+    englishOnly: "仅英文",
+    searchPlaceholder: "搜索文件名或识别出的文字…",
+    noSearchResults: "没有找到匹配的图片或文字。"
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -88,7 +90,9 @@ const copy = {
     ocrLanguage: "OCR language",
     mixedLanguage: "中文 + English",
     chineseOnly: "Chinese only",
-    englishOnly: "English only"
+    englishOnly: "English only",
+    searchPlaceholder: "Search filenames or recognized text…",
+    noSearchResults: "No matching images or text found."
   }
 } as const;
 
@@ -101,6 +105,7 @@ let theme: Theme = storedTheme === "light" || storedTheme === "dark" || storedTh
   ? storedTheme
   : "system";
 let imageUrls: string[] = [];
+let librarySearch = "";
 const storedOcrLanguage = localStorage.getItem("lelele-ocr-language");
 let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLanguage === "eng"
   ? storedOcrLanguage
@@ -238,7 +243,14 @@ async function refreshLibrary(): Promise<void> {
 
   try {
     const images = await getImages();
-    count.textContent = `${images.length} ${t.count}`;
+    const query = librarySearch.trim().toLocaleLowerCase();
+    const filteredImages = query
+      ? images.filter((record) =>
+          record.name.toLocaleLowerCase().includes(query) ||
+          (record.ocrText ?? "").toLocaleLowerCase().includes(query)
+        )
+      : images;
+    count.textContent = `${filteredImages.length} / ${images.length} ${t.count}`;
     if (images.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
@@ -250,7 +262,16 @@ async function refreshLibrary(): Promise<void> {
       grid.append(empty);
       return;
     }
-    images.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
+    if (filteredImages.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const description = document.createElement("p");
+      description.textContent = t.noSearchResults;
+      empty.append(description);
+      grid.append(empty);
+      return;
+    }
+    filteredImages.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
   } catch (error) {
     console.error(error);
     setStatus(t.importError);
@@ -287,7 +308,7 @@ function render(): void {
           <p class="status" id="status" aria-live="polite"></p>
         </section>
         <section class="library-section">
-          <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><div class="library-tools"><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><span id="image-count" class="image-count">…</span></div></div>
+          <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><span id="image-count" class="image-count">…</span></div></div>
           <div class="image-grid" id="image-grid"></div>
         </section>
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
@@ -310,6 +331,14 @@ function render(): void {
     ocrLanguage = (event.target as HTMLSelectElement).value as OcrLanguage;
     localStorage.setItem("lelele-ocr-language", ocrLanguage);
   });
+  const searchInput = document.querySelector<HTMLInputElement>("#image-search");
+  if (searchInput) {
+    searchInput.value = librarySearch;
+    searchInput.addEventListener("input", () => {
+      librarySearch = searchInput.value;
+      void refreshLibrary();
+    });
+  }
   document.querySelector<HTMLButtonElement>("#import")?.addEventListener("click", () => {
     document.querySelector<HTMLInputElement>("#files")?.click();
   });
