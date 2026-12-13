@@ -126,8 +126,7 @@ let imageUrls: string[] = [];
 let cameraStream: MediaStream | null = null;
 let cameraFacing: "environment" | "user" = "environment";
 let cameraRequestId = 0;
-let edgeDetectionFrame = 0;
-let edgeDetectionLastRun = 0;
+let edgeDetectionTimer: number | null = null;
 let librarySearch = "";
 const storedOcrLanguage = localStorage.getItem("lelele-ocr-language");
 let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLanguage === "eng"
@@ -135,8 +134,8 @@ let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLangu
   : "chi_sim+eng";
 
 function stopEdgeDetection(): void {
-  if (edgeDetectionFrame) cancelAnimationFrame(edgeDetectionFrame);
-  edgeDetectionFrame = 0;
+  if (edgeDetectionTimer !== null) clearTimeout(edgeDetectionTimer);
+  edgeDetectionTimer = null;
   const overlay = document.querySelector<HTMLCanvasElement>("#camera-overlay");
   const context = overlay?.getContext("2d");
   if (overlay && context) context.clearRect(0, 0, overlay.width, overlay.height);
@@ -147,64 +146,83 @@ function startEdgeDetection(video: HTMLVideoElement): void {
   const overlay = document.querySelector<HTMLCanvasElement>("#camera-overlay");
   const overlayContext = overlay?.getContext("2d");
   if (!overlay || !overlayContext) return;
+
+  // Analyze a small preview only; never run document detection on the full camera frame.
   const sample = document.createElement("canvas");
-  sample.width = 320;
-  sample.height = 240;
+  sample.width = 240;
+  sample.height = 180;
   const sampleContext = sample.getContext("2d", { willReadFrequently: true });
   if (!sampleContext) return;
+
   overlay.width = video.videoWidth;
   overlay.height = video.videoHeight;
-  edgeDetectionLastRun = 0;
 
-  const detect = (time: number): void => {
-    edgeDetectionFrame = requestAnimationFrame(detect);
-    if (time - edgeDetectionLastRun < 220 || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    edgeDetectionLastRun = time;
-    sampleContext.drawImage(video, 0, 0, sample.width, sample.height);
-    const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
-    const gray = new Uint8Array(sample.width * sample.height);
-    for (let i = 0, p = 0; i < pixels.length; i += 4, p++) gray[p] = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
-    let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
-    let edgeCount = 0;
-    for (let y = 2; y < sample.height - 2; y += 2) {
-      for (let x = 2; x < sample.width - 2; x += 2) {
-        const i = y * sample.width + x;
-        const gx = -gray[i - sample.width - 1] + gray[i - sample.width + 1] - 2 * gray[i - 1] + 2 * gray[i + 1] - gray[i + sample.width - 1] + gray[i + sample.width + 1];
-        const gy = -gray[i - sample.width - 1] - 2 * gray[i - sample.width] - gray[i - sample.width + 1] + gray[i + sample.width - 1] + 2 * gray[i + sample.width] + gray[i + sample.width + 1];
-        if (Math.abs(gx) + Math.abs(gy) < 180) continue;
-        edgeCount++;
-        const sum = x + y, diff = x - y;
-        if (sum < minSum) minSum = sum;
-        if (sum > maxSum) maxSum = sum;
-        if (diff < minDiff) minDiff = diff;
-        if (diff > maxDiff) maxDiff = diff;
+  const detect = (): void => {
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      sampleContext.drawImage(video, 0, 0, sample.width, sample.height);
+      const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+      const gray = new Uint8Array(sample.width * sample.height);
+      for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
+        gray[p] = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
+      }
+
+      let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
+      let edgeCount = 0;
+      for (let y = 2; y < sample.height - 2; y += 2) {
+        for (let x = 2; x < sample.width - 2; x += 2) {
+          const i = y * sample.width + x;
+          const gx = -gray[i - sample.width - 1] + gray[i - sample.width + 1]
+            - 2 * gray[i - 1] + 2 * gray[i + 1]
+            - gray[i + sample.width - 1] + gray[i + sample.width + 1];
+          const gy = -gray[i - sample.width - 1] - 2 * gray[i - sample.width] - gray[i - sample.width + 1]
+            + gray[i + sample.width - 1] + 2 * gray[i + sample.width] + gray[i + sample.width + 1];
+          if (Math.abs(gx) + Math.abs(gy) < 180) continue;
+          edgeCount++;
+          const sum = x + y, diff = x - y;
+          if (sum < minSum) minSum = sum;
+          if (sum > maxSum) maxSum = sum;
+          if (diff < minDiff) minDiff = diff;
+          if (diff > maxDiff) maxDiff = diff;
+        }
+      }
+
+      overlayContext.clearRect(0, 0, overlay.width, overlay.height);
+      const corners = [
+        { x: (minSum + minDiff) / 2, y: (minSum - minDiff) / 2 },
+        { x: (minSum + maxDiff) / 2, y: (maxDiff - minSum) / 2 },
+        { x: (maxSum + maxDiff) / 2, y: (maxSum - maxDiff) / 2 },
+        { x: (maxSum + minDiff) / 2, y: (minDiff - maxSum) / 2 }
+      ];
+      const valid = edgeCount > 24 && corners.every((p) =>
+        Number.isFinite(p.x) && Number.isFinite(p.y)
+        && p.x >= 0 && p.x <= sample.width && p.y >= 0 && p.y <= sample.height
+      );
+      if (valid) {
+        const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+        if ((Math.max(...xs) - Math.min(...xs)) >= sample.width * 0.28
+          && (Math.max(...ys) - Math.min(...ys)) >= sample.height * 0.28) {
+          overlayContext.beginPath();
+          corners.forEach((point, index) => {
+            const x = point.x / sample.width * overlay.width;
+            const y = point.y / sample.height * overlay.height;
+            if (index === 0) overlayContext.moveTo(x, y);
+            else overlayContext.lineTo(x, y);
+          });
+          overlayContext.closePath();
+          overlayContext.strokeStyle = "#36d69a";
+          overlayContext.lineWidth = Math.max(3, overlay.width / 500);
+          overlayContext.shadowColor = "#062c20";
+          overlayContext.shadowBlur = 5;
+          overlayContext.stroke();
+        }
       }
     }
-    overlayContext.clearRect(0, 0, overlay.width, overlay.height);
-    const corners = [
-      { x: (minSum + minDiff) / 2, y: (minSum - minDiff) / 2 },
-      { x: (minSum + maxDiff) / 2, y: (maxDiff - minSum) / 2 },
-      { x: (maxSum + maxDiff) / 2, y: (maxSum - maxDiff) / 2 },
-      { x: (maxSum + minDiff) / 2, y: (minDiff - maxSum) / 2 }
-    ];
-    const valid = edgeCount > 35 && corners.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= sample.width && p.y >= 0 && p.y <= sample.height);
-    if (!valid) return;
-    const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
-    if ((Math.max(...xs) - Math.min(...xs)) < sample.width * 0.28 || (Math.max(...ys) - Math.min(...ys)) < sample.height * 0.28) return;
-    overlayContext.beginPath();
-    corners.forEach((point, index) => {
-      const x = point.x / sample.width * overlay.width;
-      const y = point.y / sample.height * overlay.height;
-      if (index === 0) overlayContext.moveTo(x, y); else overlayContext.lineTo(x, y);
-    });
-    overlayContext.closePath();
-    overlayContext.strokeStyle = "#36d69a";
-    overlayContext.lineWidth = Math.max(3, overlay.width / 500);
-    overlayContext.shadowColor = "#062c20";
-    overlayContext.shadowBlur = 5;
-    overlayContext.stroke();
+
+    // A timer avoids waking the main thread on every display refresh.
+    edgeDetectionTimer = window.setTimeout(detect, 300);
   };
-  edgeDetectionFrame = requestAnimationFrame(detect);
+
+  edgeDetectionTimer = window.setTimeout(detect, 0);
 }
 function stopCameraStream(): void {
   cameraRequestId += 1;
