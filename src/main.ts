@@ -1,6 +1,7 @@
 import "./styles.css";
 import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
+import { updateImageTransform } from "./storage";
 
 type Locale = "zh-CN" | "en-US";
 type Theme = "light" | "dark" | "system";
@@ -57,7 +58,8 @@ const copy = {
     chineseOnly: "仅中文",
     englishOnly: "仅英文",
     searchPlaceholder: "搜索文件名或识别出的文字…",
-    noSearchResults: "没有找到匹配的图片或文字。"
+    noSearchResults: "没有找到匹配的图片或文字。",
+    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -110,7 +112,8 @@ const copy = {
     chineseOnly: "Chinese only",
     englishOnly: "English only",
     searchPlaceholder: "Search filenames or recognized text…",
-    noSearchResults: "No matching images or text found."
+    noSearchResults: "No matching images or text found.",
+    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",
   }
 } as const;
 
@@ -378,6 +381,8 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   const url = URL.createObjectURL(record.blob);
   imageUrls.push(url);
   preview.src = url;
+  const rotation = ((record.rotation ?? 0) % 360 + 360) % 360;
+  preview.style.transform = `rotate(${rotation}deg) scaleX(${record.flipX ? -1 : 1}) scaleY(${record.flipY ? -1 : 1})`;
 
   const details = document.createElement("div");
   details.className = "image-details";
@@ -439,7 +444,75 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
     }
   });
 
-  actions.append(download, recognize, remove);
+  const rotateLeft = document.createElement("button");
+  rotateLeft.className = "small-button";
+  rotateLeft.type = "button";
+  rotateLeft.textContent = t.rotateLeft;
+  rotateLeft.addEventListener("click", async () => {
+    rotateLeft.disabled = true;
+    try {
+      await updateImageTransform(record.id, { rotation: ((record.rotation ?? 0) + 270) % 360 });
+      setStatus(t.transformSaved);
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.importError);
+      rotateLeft.disabled = false;
+    }
+  });
+
+  const rotateRight = document.createElement("button");
+  rotateRight.className = "small-button";
+  rotateRight.type = "button";
+  rotateRight.textContent = t.rotateRight;
+  rotateRight.addEventListener("click", async () => {
+    rotateRight.disabled = true;
+    try {
+      await updateImageTransform(record.id, { rotation: ((record.rotation ?? 0) + 90) % 360 });
+      setStatus(t.transformSaved);
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.importError);
+      rotateRight.disabled = false;
+    }
+  });
+
+  const flipHorizontal = document.createElement("button");
+  flipHorizontal.className = "small-button";
+  flipHorizontal.type = "button";
+  flipHorizontal.textContent = t.flipHorizontal;
+  flipHorizontal.addEventListener("click", async () => {
+    flipHorizontal.disabled = true;
+    try {
+      await updateImageTransform(record.id, { flipX: !record.flipX });
+      setStatus(t.transformSaved);
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.importError);
+      flipHorizontal.disabled = false;
+    }
+  });
+
+  const flipVertical = document.createElement("button");
+  flipVertical.className = "small-button";
+  flipVertical.type = "button";
+  flipVertical.textContent = t.flipVertical;
+  flipVertical.addEventListener("click", async () => {
+    flipVertical.disabled = true;
+    try {
+      await updateImageTransform(record.id, { flipY: !record.flipY });
+      setStatus(t.transformSaved);
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.importError);
+      flipVertical.disabled = false;
+    }
+  });
+
+  actions.append(download, rotateLeft, rotateRight, flipHorizontal, flipVertical, recognize, remove);
   card.append(preview, details, actions);
 
   if (record.ocrText) {
