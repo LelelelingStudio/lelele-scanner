@@ -428,14 +428,14 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
     recognize.textContent = t.ocrLoading;
     setStatus(t.ocrLoading);
     try {
-      const text = await recognizeImage(record.blob, language, (progress) => {
+      const result = await recognizeImage(record.blob, language, (progress) => {
         const percent = Math.round(progress.progress * 100);
         recognize.textContent = progress.status === "recognizing text"
           ? `${t.recognizing} ${percent}%`
           : t.ocrLoading;
       });
-      await saveImageOcr(record.id, text, language);
-      setStatus(text ? t.ocrDone : t.ocrEmpty);
+      await saveImageOcr(record.id, result.text, language, result.lines);
+      setStatus(result.text ? t.ocrDone : t.ocrEmpty);
       await refreshLibrary();
     } catch (error) {
       console.error(error);
