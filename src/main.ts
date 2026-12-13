@@ -2,7 +2,7 @@ import "./styles.css";
 import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
-import { exportImagesToPdf, exportSearchablePdf } from "./pdf";
+import { exportSearchablePdf } from "./pdf";
 
 type Locale = "zh-CN" | "en-US";
 type Theme = "light" | "dark" | "system";
