@@ -1,6 +1,6 @@
 import "./styles.css";
 import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
-import { recognizeImage } from "./ocr";
+import { recognizeImage, type OcrLanguage } from "./ocr";
 
 type Locale = "zh-CN" | "en-US";
 type Theme = "light" | "dark" | "system";
@@ -42,7 +42,11 @@ const copy = {
     ocrResult: "识别结果",
     copyText: "复制文字",
     copied: "已复制识别文字。",
-    copyFailed: "复制失败，请检查浏览器权限。"
+    copyFailed: "复制失败，请检查浏览器权限。",
+    ocrLanguage: "识别语言",
+    mixedLanguage: "中文 + English",
+    chineseOnly: "仅中文",
+    englishOnly: "仅英文"
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -80,7 +84,11 @@ const copy = {
     ocrResult: "Recognized text",
     copyText: "Copy text",
     copied: "Recognized text copied.",
-    copyFailed: "Could not copy text. Check browser permissions."
+    copyFailed: "Could not copy text. Check browser permissions.",
+    ocrLanguage: "OCR language",
+    mixedLanguage: "中文 + English",
+    chineseOnly: "Chinese only",
+    englishOnly: "English only"
   }
 } as const;
 
@@ -93,6 +101,10 @@ let theme: Theme = storedTheme === "light" || storedTheme === "dark" || storedTh
   ? storedTheme
   : "system";
 let imageUrls: string[] = [];
+const storedOcrLanguage = localStorage.getItem("lelele-ocr-language");
+let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLanguage === "eng"
+  ? storedOcrLanguage
+  : "chi_sim+eng";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -110,7 +122,7 @@ function setStatus(message: string): void {
   if (status) status.textContent = message;
 }
 
-function createImageCard(record: LocalImage, t: typeof copy[Locale]): HTMLElement {
+function createImageCard(record: LocalImage, t: typeof copy[Locale], language: OcrLanguage): HTMLElement {
   const card = document.createElement("article");
   card.className = "image-card";
 
@@ -164,13 +176,13 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale]): HTMLElemen
     recognize.textContent = t.ocrLoading;
     setStatus(t.ocrLoading);
     try {
-      const text = await recognizeImage(record.blob, (progress) => {
+      const text = await recognizeImage(record.blob, language, (progress) => {
         const percent = Math.round(progress.progress * 100);
         recognize.textContent = progress.status === "recognizing text"
           ? `${t.recognizing} ${percent}%`
           : t.ocrLoading;
       });
-      await saveImageOcr(record.id, text, "chi_sim+eng");
+      await saveImageOcr(record.id, text, language);
       setStatus(text ? t.ocrDone : t.ocrEmpty);
       await refreshLibrary();
     } catch (error) {
@@ -238,7 +250,7 @@ async function refreshLibrary(): Promise<void> {
       grid.append(empty);
       return;
     }
-    images.forEach((record) => grid.append(createImageCard(record, t)));
+    images.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
   } catch (error) {
     console.error(error);
     setStatus(t.importError);
@@ -275,7 +287,7 @@ function render(): void {
           <p class="status" id="status" aria-live="polite"></p>
         </section>
         <section class="library-section">
-          <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><span id="image-count" class="image-count">…</span></div>
+          <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><div class="library-tools"><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><span id="image-count" class="image-count">…</span></div></div>
           <div class="image-grid" id="image-grid"></div>
         </section>
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
@@ -293,6 +305,10 @@ function render(): void {
     theme = (event.target as HTMLSelectElement).value as Theme;
     localStorage.setItem("lelele-theme", theme);
     document.documentElement.dataset.theme = theme;
+  });
+  document.querySelector<HTMLSelectElement>("#ocr-language")?.addEventListener("change", (event) => {
+    ocrLanguage = (event.target as HTMLSelectElement).value as OcrLanguage;
+    localStorage.setItem("lelele-ocr-language", ocrLanguage);
   });
   document.querySelector<HTMLButtonElement>("#import")?.addEventListener("click", () => {
     document.querySelector<HTMLInputElement>("#files")?.click();
