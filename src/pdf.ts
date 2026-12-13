@@ -1,121 +1,120 @@
 import type { LocalImage } from "./storage";
 
+interface PdfOcrLine { text: string; left: number; top: number; right: number; bottom: number; }
 interface PdfPageImage {
-  bytes: Uint8Array;
-  width: number;
-  height: number;
+  bytes: Uint8Array; width: number; height: number; sourceWidth: number; sourceHeight: number;
+  rotation: number; flipX: boolean; flipY: boolean; ocrText: string; ocrLines: PdfOcrLine[];
 }
-
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode a PDF page.")), "image/jpeg", 0.92);
-  });
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode a PDF page.")), "image/jpeg", 0.92));
 }
-
 async function preparePage(record: LocalImage): Promise<PdfPageImage> {
   const bitmap = await createImageBitmap(record.blob);
+  const sourceWidth = bitmap.width, sourceHeight = bitmap.height;
   const rotation = ((record.rotation ?? 0) % 360 + 360) % 360;
-  const quarterTurn = rotation === 90 || rotation === 270;
-  const width = quarterTurn ? bitmap.height : bitmap.width;
-  const height = quarterTurn ? bitmap.width : bitmap.height;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  const swap = rotation === 90 || rotation === 270;
+  const width = swap ? bitmap.height : bitmap.width, height = swap ? bitmap.width : bitmap.height;
+  const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
   const context = canvas.getContext("2d");
-  if (!context) {
-    bitmap.close();
-    throw new Error("Canvas 2D context is unavailable.");
-  }
-  context.translate(width / 2, height / 2);
-  context.rotate(rotation * Math.PI / 180);
+  if (!context) { bitmap.close(); throw new Error("Canvas 2D context is unavailable."); }
+  context.translate(width / 2, height / 2); context.rotate(rotation * Math.PI / 180);
   context.scale(record.flipX ? -1 : 1, record.flipY ? -1 : 1);
-  context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
-  bitmap.close();
+  context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2); bitmap.close();
   const blob = await canvasBlob(canvas);
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height };
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height, sourceWidth, sourceHeight, rotation,
+    flipX: Boolean(record.flipX), flipY: Boolean(record.flipY), ocrText: record.ocrText ?? "", ocrLines: record.ocrLines ?? [] };
 }
-
-function ascii(value: string): Uint8Array {
-  return new TextEncoder().encode(value);
+function ascii(value: string): Uint8Array { return new TextEncoder().encode(value); }
+function utf16Hex(value: string): string {
+  let result = "";
+  for (let i = 0; i < value.length; i++) result += value.charCodeAt(i).toString(16).padStart(4, "0").toUpperCase();
+  return result;
 }
-
-function buildPdf(pages: PdfPageImage[]): Blob {
-  const chunks: Uint8Array[] = [];
-  const offsets: number[] = [0];
-  let byteLength = 0;
-  const append = (part: Uint8Array): void => {
-    chunks.push(part);
-    byteLength += part.length;
-  };
-  const addObject = (id: number, parts: Uint8Array[]): void => {
-    offsets[id] = byteLength;
-    append(ascii(`${id} 0 obj\n`));
-    parts.forEach(append);
-    append(ascii("\nendobj\n"));
-  };
-
-  append(ascii("%PDF-1.4\n%LELE\n"));
-  const pageIds = pages.map((_, index) => 3 + index * 3);
-  addObject(1, [ascii("<< /Type /Catalog /Pages 2 0 R >>")]);
-  addObject(2, [ascii(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`)]);
-
-  pages.forEach((page, index) => {
-    const pageId = pageIds[index];
-    const imageId = pageId + 1;
-    const contentId = pageId + 2;
-    const landscape = page.width > page.height;
-    const pageWidth = landscape ? 842 : 595;
-    const pageHeight = landscape ? 595 : 842;
-    const margin = 18;
-    const scale = Math.min((pageWidth - margin * 2) / page.width, (pageHeight - margin * 2) / page.height);
-    const drawWidth = page.width * scale;
-    const drawHeight = page.height * scale;
-    const x = (pageWidth - drawWidth) / 2;
-    const y = (pageHeight - drawHeight) / 2;
-    const content = ascii(`q\n${drawWidth.toFixed(3)} 0 0 ${drawHeight.toFixed(3)} ${x.toFixed(3)} ${y.toFixed(3)} cm\n/Im0 Do\nQ\n`);
-
-    addObject(pageId, [ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`)]);
-    addObject(imageId, [
-      ascii(`<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.bytes.length} >>\nstream\n`),
-      page.bytes,
-      ascii("\nendstream")
-    ]);
-    addObject(contentId, [
-      ascii(`<< /Length ${content.length} >>\nstream\n`),
-      content,
-      ascii("endstream")
-    ]);
+function makeToUnicodeCMap(pages: PdfPageImage[]): Uint8Array {
+  const codes = new Set<number>();
+  for (const page of pages) {
+    const text = page.ocrLines.map((line) => line.text).join("\n") || page.ocrText;
+    for (let i = 0; i < text.length; i++) codes.add(text.charCodeAt(i));
+  }
+  const sorted = Array.from(codes).sort((a,b)=>a-b), blocks: string[] = [];
+  for (let i = 0; i < sorted.length; i += 100) {
+    const part = sorted.slice(i,i+100);
+    blocks.push(`${part.length} beginbfchar\n${part.map((code) => { const hex=code.toString(16).padStart(4,"0").toUpperCase(); return `<${hex}> <${hex}>`; }).join("\n")}\nendbfchar`);
+  }
+  return ascii([
+    "/CIDInit /ProcSet findresource begin","12 dict begin","begincmap",
+    "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+    "/CMapName /LeleleScannerToUnicode def","/CMapType 2 def",
+    "1 begincodespacerange","<0000> <FFFF>","endcodespacerange",...blocks,
+    "endcmap","CMapName currentdict /CMap defineresource pop","end","end"
+  ].join("\n"));
+}
+function transformedBounds(page: PdfPageImage, line: PdfOcrLine): {left:number;top:number;right:number;bottom:number} {
+  const radians=page.rotation*Math.PI/180;
+  const points=[[line.left,line.top],[line.right,line.top],[line.left,line.bottom],[line.right,line.bottom]].map(([x,y])=>{
+    const dx=(x-page.sourceWidth/2)*(page.flipX?-1:1), dy=(y-page.sourceHeight/2)*(page.flipY?-1:1);
+    return {x:page.width/2+dx*Math.cos(radians)-dy*Math.sin(radians),y:page.height/2+dx*Math.sin(radians)+dy*Math.cos(radians)};
   });
-
-  const xrefOffset = byteLength;
-  const objectCount = 2 + pages.length * 3;
-  let xref = `xref\n0 ${objectCount + 1}\n0000000000 65535 f \n`;
-  for (let id = 1; id <= objectCount; id++) {
-    xref += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
-  }
-  xref += `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-  append(ascii(xref));
-  const pdfBuffer = new ArrayBuffer(byteLength);
-  const pdfBytes = new Uint8Array(pdfBuffer);
-  let outputOffset = 0;
-  for (const chunk of chunks) {
-    pdfBytes.set(chunk, outputOffset);
-    outputOffset += chunk.length;
-  }
-  return new Blob([pdfBuffer], { type: "application/pdf" });
+  return {left:Math.min(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),right:Math.max(...points.map(p=>p.x)),bottom:Math.max(...points.map(p=>p.y))};
 }
-
-export async function exportImagesToPdf(records: LocalImage[]): Promise<void> {
-  if (records.length === 0) throw new Error("There are no images to export.");
-  const pages: PdfPageImage[] = [];
-  for (const record of records) pages.push(await preparePage(record));
-  const pdf = buildPdf(pages);
-  const url = URL.createObjectURL(pdf);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `lelele-scanner-${new Date().toISOString().slice(0, 10)}.pdf`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+function textLines(page: PdfPageImage): PdfOcrLine[] {
+  if (page.ocrLines.length) return page.ocrLines;
+  const lines=page.ocrText.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const h=page.sourceHeight/(lines.length+1);
+  return lines.map((text,i)=>({text,left:page.sourceWidth*.04,right:page.sourceWidth*.96,top:h*i,bottom:h*(i+.7)}));
+}
+function pageContent(page: PdfPageImage, x:number,y:number,drawWidth:number,drawHeight:number): Uint8Array {
+  const commands=["q",`${drawWidth.toFixed(3)} 0 0 ${drawHeight.toFixed(3)} ${x.toFixed(3)} ${y.toFixed(3)} cm`,"/Im0 Do","Q"];
+  const sx=drawWidth/page.width, sy=drawHeight/page.height;
+  for (const line of textLines(page)) {
+    if (!line.text) continue;
+    const b=transformedBounds(page,line), tx=x+b.left*sx, ty=y+(page.height-b.bottom)*sy;
+    const fs=Math.max(4,Math.min(28,(b.bottom-b.top)*sy)), width=Math.max(1,(b.right-b.left)*sx);
+    const units=Array.from(line.text).reduce((sum,c)=>sum+(c.charCodeAt(0)<128?.52:1),0);
+    const hz=Math.max(25,Math.min(100,width/Math.max(1,units*fs)*100));
+    commands.push(`BT /F0 ${fs.toFixed(2)} Tf 3 Tr ${hz.toFixed(2)} Tz 1 0 0 1 ${tx.toFixed(3)} ${ty.toFixed(3)} Tm <${utf16Hex(line.text)}> Tj ET`);
+  }
+  return ascii(commands.join("\n")+"\n");
+}
+function buildPdf(pages: PdfPageImage[]): Blob {
+  const chunks:Uint8Array[]=[], offsets:number[]=[0]; let length=0;
+  const append=(part:Uint8Array)=>{chunks.push(part);length+=part.length;};
+  const object=(id:number,parts:Uint8Array[])=>{offsets[id]=length;append(ascii(`${id} 0 obj\n`));parts.forEach(append);append(ascii("\nendobj\n"));};
+  append(ascii("%PDF-1.4\n%LELE\n"));
+  const pageIds=pages.map((_,i)=>6+i*3), cmap=makeToUnicodeCMap(pages);
+  object(1,[ascii("<< /Type /Catalog /Pages 2 0 R >>")]);
+  object(2,[ascii(`<< /Type /Pages /Kids [${pageIds.map(id=>`${id} 0 R`).join(" ")}] /Count ${pages.length} >>`)]);
+  object(3,[ascii("<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UCS2-H /DescendantFonts [4 0 R] /ToUnicode 5 0 R >>")]);
+  object(4,[ascii("<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 5 >> /DW 1000 >>")]);
+  object(5,[ascii(`<< /Length ${cmap.length} >>\nstream\n`),cmap,ascii("\nendstream")]);
+  pages.forEach((page,i)=>{
+    const pid=pageIds[i], iid=pid+1, cid=pid+2, landscape=page.width>page.height;
+    const pw=landscape?842:595, ph=landscape?595:842, margin=18;
+    const scale=Math.min((pw-margin*2)/page.width,(ph-margin*2)/page.height);
+    const dw=page.width*scale, dh=page.height*scale, x=(pw-dw)/2, y=(ph-dh)/2;
+    const content=pageContent(page,x,y,dw,dh);
+    object(pid,[ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${iid} 0 R >> /Font << /F0 3 0 R >> >> /Contents ${cid} 0 R >>`)]);
+    object(iid,[ascii(`<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.bytes.length} >>\nstream\n`),page.bytes,ascii("\nendstream")]);
+    object(cid,[ascii(`<< /Length ${content.length} >>\nstream\n`),content,ascii("endstream")]);
+  });
+  const xref=length,count=5+pages.length*3;
+  let table=`xref\n0 ${count+1}\n0000000000 65535 f \n`;
+  for(let id=1;id<=count;id++) table+=`${String(offsets[id]).padStart(10,"0")} 00000 n \n`;
+  table+=`trailer\n<< /Size ${count+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`; append(ascii(table));
+  const buffer=new ArrayBuffer(length), output=new Uint8Array(buffer); let offset=0;
+  for(const chunk of chunks){output.set(chunk,offset);offset+=chunk.length;}
+  return new Blob([buffer],{type:"application/pdf"});
+}
+async function downloadPdf(records:LocalImage[],suffix:string):Promise<void>{
+  if(!records.length) throw new Error("There are no images to export.");
+  const pages:PdfPageImage[]=[]; for(const record of records) pages.push(await preparePage(record));
+  const blob=buildPdf(pages), url=URL.createObjectURL(blob), link=document.createElement("a");
+  link.href=url;link.download=`lelele-scanner-${suffix}-${new Date().toISOString().slice(0,10)}.pdf`;
+  document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+export async function exportImagesToPdf(records:LocalImage[]):Promise<void>{await downloadPdf(records,"images");}
+export async function exportSearchablePdf(records:LocalImage[]):Promise<void>{
+  if(!records.length) throw new Error("There are no images to export.");
+  if(!records.some(r=>(r.ocrText??"").trim())) throw new Error("Run OCR on at least one image before exporting a searchable PDF.");
+  await downloadPdf(records,"searchable");
 }
