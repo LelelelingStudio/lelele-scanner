@@ -34,8 +34,9 @@ export async function recognizeImage(
   });
 
   try {
-    const result = await worker.recognize(image);
-    const lines = result.data.lines
+    const result = await worker.recognize(image, {}, { blocks: true });
+    const lines = (result.data.blocks ?? [])
+      .flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines))
       .filter((line) => line.text.trim().length > 0)
       .map((line) => ({ text: line.text.trim(), left: line.bbox.x0, top: line.bbox.y0, right: line.bbox.x1, bottom: line.bbox.y1 }));
     return { text: result.data.text.trim(), lines };
