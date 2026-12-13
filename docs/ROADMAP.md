@@ -22,11 +22,13 @@
 - [ ] Undo/redo and restore original
 
 ## Phase 4 — OCR
-- [ ] Replaceable OCR engine interface
-- [ ] Tesseract.js integration and license review
-- [ ] On-demand language data
-- [ ] Worker execution and cancellation
-- [ ] OCR layout and text search
+- [x] Initial OCR engine module using Tesseract.js
+- [x] Simplified Chinese + English recognition
+- [x] On-demand language data loading and browser-side caching (provided by Tesseract.js)
+- [x] Worker-based recognition with progress reporting
+- [x] Persist OCR text with local image records
+- [ ] Cancellation and retry controls
+- [ ] OCR layout, text editing, and full-library text search
 
 ## Phase 5 — Document library
 - [ ] Documents, pages, folders, and tags
