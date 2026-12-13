@@ -39,3 +39,10 @@ html[data-theme=system]{color-scheme:light}
 .ocr-result-text{max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
 .image-actions{flex-wrap:wrap}
 .ocr-result .small-button{flex:none}
+
+
+/* OCR language preferences */
+.library-tools{display:flex;align-items:center;gap:16px}
+.ocr-language-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.ocr-language-control select{max-width:150px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);color:var(--text);font:inherit}
+@media(max-width:560px){.library-heading{align-items:flex-start;gap:12px;flex-direction:column}.library-tools{width:100%;justify-content:space-between}.ocr-language-control{min-width:0}.ocr-language-control select{max-width:125px}}
