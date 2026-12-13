@@ -8,10 +8,13 @@ export interface LocalImage {
   ocrText?: string;
   ocrLanguage?: string;
   ocrUpdatedAt?: number;
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
 }
 
 const DATABASE_NAME = "lelele-scanner";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = "images";
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -104,6 +107,34 @@ export async function saveImageOcr(
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error ?? new Error("Could not save OCR text."));
       transaction.onabort = () => reject(transaction.error ?? new Error("OCR text update was cancelled."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function updateImageTransform(
+  id: string,
+  transform: { rotation?: number; flipX?: boolean; flipY?: boolean }
+): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const record = request.result as LocalImage | undefined;
+        if (!record) {
+          transaction.abort();
+          return;
+        }
+        store.put({ ...record, ...transform });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not read image for transform update."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not save image transform."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Image transform update was cancelled."));
     });
   } finally {
     database.close();
