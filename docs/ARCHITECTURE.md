@@ -19,4 +19,6 @@
 Camera access requires HTTPS or localhost and explicit user permission. Offline behavior begins only after the app shell and required optional assets have been cached. Browser storage is quota-limited and is not a permanent backup.
 
 ## Current status
-The repository now includes a bilingual local image workspace. Users can import multiple image files, persist them in IndexedDB, view previews, download originals, and delete local records. Camera scanning, image correction, OCR, PDF export, and backup engines are still planned.
+The repository includes a bilingual local image workspace. Users can import multiple image files, persist them in IndexedDB, view previews, download originals, and delete local records.
+
+The initial OCR workflow uses Tesseract.js in a browser Web Worker for Simplified Chinese and English. OCR text and language metadata are saved alongside each image in IndexedDB. The engine and language assets are loaded on demand; the image Blob is processed in the browser and is not uploaded to the project server. Cancellation, editable OCR layout, camera scanning, image correction, PDF export, and backup engines remain planned.
