@@ -23,7 +23,7 @@ const copy = {
     cameraNoFrame: "摄像头画面尚未准备好，请稍候。",
     cameraEdgeHint: "将纸张完整放入画面，尽量让背景与纸张形成明显反差。轮廓提示为实验功能。",
     import: "导入图片",
-    library: "我的图片",
+    library: "我的文档",
     emptyTitle: "这里还没有图片",
     emptyText: "选择一张或多张 JPG、PNG、WebP 等图片，开始建立你的本地文档库。",
     count: "张图片",
@@ -60,7 +60,7 @@ const copy = {
     englishOnly: "仅英文",
     searchPlaceholder: "搜索文件名或识别出的文字…",
     noSearchResults: "没有找到匹配的图片或文字。",
-    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出 PDF", exportSearchablePdf: "导出 PDF", pdfPreparing: "正在整理文档并生成 PDF…", pdfSearchablePreparing: "正在生成可搜索 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfSearchableDone: "可搜索 PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。", pdfNeedsOcr: "请先识别所有图片，再导出可搜索 PDF。",
+    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出 PDF", exportSearchablePdf: "导出 PDF", moreActions: "更多操作", advancedSettings: "高级设置", pdfPreparing: "正在整理文档并生成 PDF…", pdfSearchablePreparing: "正在生成可搜索 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfSearchableDone: "可搜索 PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。", pdfNeedsOcr: "请先识别所有图片，再导出可搜索 PDF。",
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -77,7 +77,7 @@ const copy = {
     cameraCaptureFailed: "Capture failed. Please try again.", cameraNoFrame: "The camera is not ready yet. Please wait a moment.",
     cameraEdgeHint: "Fit the whole page in view. A contrasting background helps. Edge highlighting is experimental.",
     import: "Import images",
-    library: "My images",
+    library: "My documents",
     emptyTitle: "No images yet",
     emptyText: "Choose one or more JPG, PNG, WebP, or other image files to start your local library.",
     count: "image(s)",
@@ -114,7 +114,7 @@ const copy = {
     englishOnly: "English only",
     searchPlaceholder: "Search filenames or recognized text…",
     noSearchResults: "No matching images or text found.",
-    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",     exportPdf: "Export PDF", exportSearchablePdf: "Export PDF", pdfPreparing: "Preparing document and creating PDF…", pdfSearchablePreparing: "Creating searchable PDF…", pdfDone: "PDF created; download started.", pdfSearchableDone: "Searchable PDF created; download started.", pdfFailed: "PDF export failed. Check image readability and available device storage.", pdfNeedsOcr: "Recognize text on every image before exporting a searchable PDF.",
+    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",     exportPdf: "Export PDF", exportSearchablePdf: "Export PDF", moreActions: "More actions", advancedSettings: "Advanced settings", pdfPreparing: "Preparing document and creating PDF…", pdfSearchablePreparing: "Creating searchable PDF…", pdfDone: "PDF created; download started.", pdfSearchableDone: "Searchable PDF created; download started.", pdfFailed: "PDF export failed. Check image readability and available device storage.", pdfNeedsOcr: "Recognize text on every image before exporting a searchable PDF.",
   }
 } as const;
 
@@ -513,8 +513,14 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
     }
   });
 
-  actions.append(download, rotateLeft, rotateRight, flipHorizontal, flipVertical, recognize, remove);
-  card.append(preview, details, actions);
+  const advancedActions = document.createElement("details");
+  advancedActions.className = "card-advanced";
+  const advancedSummary = document.createElement("summary");
+  advancedSummary.textContent = t.moreActions;
+  advancedActions.append(advancedSummary);
+  actions.append(download, rotateLeft, rotateRight, flipHorizontal, recognize, remove);
+  advancedActions.append(actions);
+  card.append(preview, details, advancedActions);
 
   if (record.ocrText) {
     const result = document.createElement("section");
@@ -619,7 +625,7 @@ function render(): void {
           <div class="actions">
             <button class="primary" id="import">${t.import}</button>
             <button class="secondary" id="scan" type="button">${t.scan}</button>
-            <button class="secondary" id="export-pdf" type="button">${t.exportPdf}</button>
+            
             
             <input id="files" type="file" accept="image/*" multiple hidden>
           </div>
@@ -631,7 +637,7 @@ function render(): void {
           </section>
         </section>
         <section class="library-section">
-          <div class="library-heading"><div><div class="eyebrow">LOCAL LIBRARY</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><span id="image-count" class="image-count">…</span></div></div>
+          <div class="library-heading"><div><div class="eyebrow">DOCUMENTS</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><span id="image-count" class="image-count">…</span><button class="secondary export-library-button" id="export-pdf" type="button">${t.exportPdf}</button></div></div><details class="advanced-settings"><summary>${t.advancedSettings}</summary><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label></details>
           <div class="image-grid" id="image-grid"></div>
         </section>
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
