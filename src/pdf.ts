@@ -115,6 +115,6 @@ async function downloadPdf(records:LocalImage[],suffix:string):Promise<void>{
 export async function exportImagesToPdf(records:LocalImage[]):Promise<void>{await downloadPdf(records,"images");}
 export async function exportSearchablePdf(records:LocalImage[]):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
-  if(!records.some(r=>(r.ocrText??"").trim())) throw new Error("Run OCR on at least one image before exporting a searchable PDF.");
+  if(records.some(r=>!(r.ocrText??"").trim())) throw new Error("Run OCR on every image before exporting a fully searchable PDF.");
   await downloadPdf(records,"searchable");
 }
