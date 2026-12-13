@@ -7,6 +7,14 @@ export interface OcrProgress {
   progress: number;
 }
 
+export interface RecognizedLine {
+  text: string;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /**
  * Recognize text in a browser Web Worker.
  * The image Blob is processed locally; engine and language assets are fetched on demand.
@@ -15,7 +23,7 @@ export async function recognizeImage(
   image: Blob,
   language: OcrLanguage = "chi_sim+eng",
   onProgress?: (progress: OcrProgress) => void
-): Promise<string> {
+): Promise<{ text: string; lines: RecognizedLine[] }> {
   const worker = await createWorker(language, 1, {
     logger: (message) => {
       onProgress?.({
@@ -27,7 +35,10 @@ export async function recognizeImage(
 
   try {
     const result = await worker.recognize(image);
-    return result.data.text.trim();
+    const lines = result.data.lines
+      .filter((line) => line.text.trim().length > 0)
+      .map((line) => ({ text: line.text.trim(), left: line.bbox.x0, top: line.bbox.y0, right: line.bbox.x1, bottom: line.bbox.y1 }));
+    return { text: result.data.text.trim(), lines };
   } finally {
     await worker.terminate();
   }
