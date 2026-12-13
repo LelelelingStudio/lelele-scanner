@@ -186,6 +186,9 @@ async function startCamera(): Promise<void> {
   } catch (error) {
     if (requestId !== cameraRequestId) return;
     console.error(error);
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+    video.srcObject = null;
     panel.classList.add("hidden");
     const name = error instanceof DOMException ? error.name : "";
     if (name === "NotAllowedError" || name === "SecurityError") setStatus(t.cameraDenied);
@@ -495,6 +498,7 @@ function render(): void {
 
 render();
 void refreshLibrary();
+window.addEventListener("pagehide", stopCameraStream);
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   window.addEventListener("load", () => {
