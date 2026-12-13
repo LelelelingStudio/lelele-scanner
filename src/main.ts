@@ -2,6 +2,7 @@ import "./styles.css";
 import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
+import { exportImagesToPdf } from "./pdf";
 
 type Locale = "zh-CN" | "en-US";
 type Theme = "light" | "dark" | "system";
@@ -59,7 +60,7 @@ const copy = {
     englishOnly: "仅英文",
     searchPlaceholder: "搜索文件名或识别出的文字…",
     noSearchResults: "没有找到匹配的图片或文字。",
-    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",
+    rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出全部图片为 PDF", pdfPreparing: "正在本地生成 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。",
   },
   "en-US": {
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
@@ -113,7 +114,7 @@ const copy = {
     englishOnly: "English only",
     searchPlaceholder: "Search filenames or recognized text…",
     noSearchResults: "No matching images or text found.",
-    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",
+    rotateLeft: "Rotate left 90°", rotateRight: "Rotate right 90°", flipHorizontal: "Flip horizontally", flipVertical: "Flip vertically", transformSaved: "Image orientation saved locally.",     exportPdf: "Export all images as PDF", pdfPreparing: "Creating PDF locally…", pdfDone: "PDF created; download started.", pdfFailed: "PDF export failed. Check image readability and available device storage.",
   }
 } as const;
 
@@ -618,6 +619,7 @@ function render(): void {
           <div class="actions">
             <button class="primary" id="import">${t.import}</button>
             <button class="secondary" id="scan" type="button">${t.scan}</button>
+            <button class="secondary" id="export-pdf" type="button">${t.exportPdf}</button>
             <input id="files" type="file" accept="image/*" multiple hidden>
           </div>
           <p class="status" id="status" aria-live="polite"></p>
@@ -659,6 +661,21 @@ function render(): void {
       void refreshLibrary();
     });
   }
+  document.querySelector<HTMLButtonElement>("#export-pdf")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    setStatus(t.pdfPreparing);
+    try {
+      const records = await getImages();
+      await exportImagesToPdf(records);
+      setStatus(t.pdfDone);
+    } catch (error) {
+      console.error(error);
+      setStatus(t.pdfFailed);
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.querySelector<HTMLButtonElement>("#scan")?.addEventListener("click", () => { void startCamera(); });
   document.querySelector<HTMLButtonElement>("#camera-close")?.addEventListener("click", closeCamera);
   document.querySelector<HTMLButtonElement>("#camera-switch")?.addEventListener("click", () => {
