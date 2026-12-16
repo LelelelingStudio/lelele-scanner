@@ -1,5 +1,5 @@
 import "./styles.css";
-import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
+import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, updateDocumentTitle, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -24,6 +24,9 @@ const copy = {
     cameraEdgeHint: "将纸张完整放入画面，尽量让背景与纸张形成明显反差。轮廓提示为实验功能。",
     import: "导入图片",
     addPages: "添加页面",
+    renameDocument: "重命名",
+    save: "保存",
+    cancel: "取消",
     scanMore: "继续扫描",
     newScanDocument: "扫描文档",
     library: "我的文档",
@@ -81,6 +84,9 @@ const copy = {
     cameraEdgeHint: "Fit the whole page in view. A contrasting background helps. Edge highlighting is experimental.",
     import: "Import images",
     addPages: "Add pages",
+    renameDocument: "Rename",
+    save: "Save",
+    cancel: "Cancel",
     scanMore: "Scan more pages",
     newScanDocument: "Scanned document",
     library: "My documents",
@@ -586,11 +592,58 @@ async function refreshLibrary(): Promise<void> {
         grid.append(back);
         const heading = document.createElement("div");
         heading.className = "document-detail-heading";
+        const titleGroup = document.createElement("div");
+        titleGroup.className = "document-title-group";
         const title = document.createElement("h3");
         title.textContent = selectedDocument.title;
+        const rename = document.createElement("button");
+        rename.className = "small-button";
+        rename.type = "button";
+        rename.textContent = t.renameDocument;
+        rename.addEventListener("click", () => {
+          const editor = document.createElement("form");
+          editor.className = "document-title-editor";
+          const input = document.createElement("input");
+          input.type = "text";
+          input.value = selectedDocument.title;
+          input.maxLength = 100;
+          input.required = true;
+          input.setAttribute("aria-label", t.renameDocument);
+          const save = document.createElement("button");
+          save.className = "small-button";
+          save.type = "submit";
+          save.textContent = t.save;
+          const cancel = document.createElement("button");
+          cancel.className = "small-button";
+          cancel.type = "button";
+          cancel.textContent = t.cancel;
+          cancel.addEventListener("click", () => void refreshLibrary());
+          editor.append(input, save, cancel);
+          titleGroup.replaceChildren(editor);
+          input.focus();
+          input.select();
+          editor.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const nextTitle = input.value.trim();
+            if (!nextTitle) {
+              input.focus();
+              return;
+            }
+            save.disabled = true;
+            try {
+              await updateDocumentTitle(selectedDocument.id, nextTitle);
+              await refreshLibrary();
+            } catch (error) {
+              console.error(error);
+              setStatus(t.importError);
+              save.disabled = false;
+            }
+          });
+        });
+        titleGroup.append(title, rename);
         const subtitle = document.createElement("p");
         subtitle.textContent = locale === "zh-CN" ? `${pages.length} 个页面` : `${pages.length} pages`;
-        heading.append(title, subtitle);
+        heading.append(titleGroup, subtitle);
         grid.append(heading);
         if (filteredPages.length === 0) {
           const empty = document.createElement("div");
