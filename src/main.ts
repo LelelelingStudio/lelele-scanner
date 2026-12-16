@@ -87,6 +87,7 @@ const copy = {
     ocrLoading: "正在加载 OCR 引擎和语言数据，首次使用可能需要一些时间…",
     ocrDone: "文字识别完成，结果已保存在本地。",
     ocrFailed: "识别失败。请检查网络连接后重试。",
+    ocrCancel: "取消识别", ocrCancelled: "已取消文字识别。",
     ocrEmpty: "没有识别到文字。",
     ocrResult: "识别结果",
     copyText: "复制文字",
@@ -179,6 +180,7 @@ const copy = {
     ocrLoading: "Loading the OCR engine and language data. The first run may take a little while…",
     ocrDone: "Text recognition complete. The result was saved locally.",
     ocrFailed: "Recognition failed. Check your internet connection and try again.",
+    ocrCancel: "Cancel recognition", ocrCancelled: "Text recognition cancelled.",
     ocrEmpty: "No text was detected.",
     ocrResult: "Recognized text",
     copyText: "Copy text",
@@ -499,6 +501,13 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   recognize.textContent = t.recognize;
   recognize.addEventListener("click", async () => {
     recognize.disabled = true;
+    const controller = new AbortController();
+    const cancel = document.createElement("button");
+    cancel.className = "small-button danger";
+    cancel.type = "button";
+    cancel.textContent = t.ocrCancel;
+    cancel.addEventListener("click", () => controller.abort(), { once: true });
+    actions.append(cancel);
     recognize.textContent = t.ocrLoading;
     setStatus(t.ocrLoading);
     try {
@@ -507,13 +516,19 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
         recognize.textContent = progress.status === "recognizing text"
           ? `${t.recognizing} ${percent}%`
           : t.ocrLoading;
-      });
+      }, controller.signal);
       await saveImageOcr(record.id, result.text, language, result.lines);
       setStatus(result.text ? t.ocrDone : t.ocrEmpty);
       await refreshLibrary();
     } catch (error) {
-      console.error(error);
-      setStatus(t.ocrFailed);
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setStatus(t.ocrCancelled);
+      } else {
+        console.error(error);
+        setStatus(t.ocrFailed);
+      }
+    } finally {
+      cancel.remove();
       recognize.disabled = false;
       recognize.textContent = t.recognize;
     }
