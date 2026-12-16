@@ -926,7 +926,7 @@ function render(): void {
       <footer><span>${t.footer}</span><a href="https://github.com/LelelelingStudio/lelele-scanner" target="_blank" rel="noreferrer">GitHub ↗</a></footer>
       <div class="guide-backdrop hidden" id="guide-backdrop">
         <section class="guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
-          <div class="guide-topline"><span>${t.help}</span><button class="guide-close" id="guide-close" type="button" aria-label="${t.guideSkip}">×</button></div>
+          <div class="guide-topline"><span>${t.guideWelcomeTitle}</span><button class="guide-close" id="guide-close" type="button" aria-label="${t.guideSkip}">×</button></div>
           <p class="guide-step" id="guide-step"></p>
           <div class="guide-progress" id="guide-progress" aria-hidden="true"></div>
           <h2 id="guide-title"></h2>
@@ -956,8 +956,8 @@ function render(): void {
   const updateGuide = () => {
     if (!guideTitle || !guideDescription || !guideStepLabel || !guideProgress || !guidePrevious || !guideNext) return;
     const step = guideSteps[guideIndex];
-    guideTitle.textContent = guideIndex === 0 ? t.guideWelcomeTitle : step.title;
-    guideDescription.textContent = guideIndex === 0 ? t.guideWelcomeText : step.text;
+    guideTitle.textContent = step.title;
+    guideDescription.textContent = step.text;
     guideStepLabel.textContent = t.guideStep.replace("{current}", String(guideIndex + 1)).replace("{total}", String(guideSteps.length));
     guideProgress.replaceChildren(...guideSteps.map((_, index) => {
       const dot = document.createElement("span");
@@ -991,6 +991,9 @@ function render(): void {
   });
   guideBackdrop?.addEventListener("click", (event) => {
     if (event.target === guideBackdrop) closeGuide(true);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && guideBackdrop && !guideBackdrop.classList.contains("hidden")) closeGuide(true);
   });
   if (localStorage.getItem("lelele-guide-seen") !== "true") openGuide();
 
