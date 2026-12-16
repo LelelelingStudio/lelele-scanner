@@ -513,7 +513,7 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   const advancedSummary = document.createElement("summary");
   advancedSummary.textContent = t.moreActions;
   advancedActions.append(advancedSummary);
-  actions.append(download, rotateLeft, rotateRight, flipHorizontal, recognize, remove);
+  actions.append(download, rotateLeft, rotateRight, flipHorizontal, flipVertical, recognize, remove);
   advancedActions.append(actions);
   card.append(preview, details, advancedActions);
 
