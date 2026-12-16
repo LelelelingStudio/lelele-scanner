@@ -35,6 +35,13 @@ export async function recognizeImage(
     }
   });
 
+  let terminated = false;
+  const terminate = async (): Promise<void> => {
+    if (terminated) return;
+    terminated = true;
+    await terminate();
+  };
+
   try {
     if (signal?.aborted) throw new DOMException("OCR cancelled.", "AbortError");
     const recognition = worker.recognize(image, {}, { blocks: true });
@@ -43,7 +50,7 @@ export async function recognizeImage(
           recognition,
           new Promise<never>((_, reject) => {
             signal.addEventListener("abort", () => {
-              void worker.terminate();
+              void terminate();
               reject(new DOMException("OCR cancelled.", "AbortError"));
             }, { once: true });
           })
