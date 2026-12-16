@@ -28,7 +28,7 @@
 - [x] On-demand language data loading and browser-side caching (provided by Tesseract.js)
 - [x] Worker-based recognition with progress reporting
 - [x] Persist OCR text with local image records
-- [ ] Cancellation controls
+- [x] Cancellation controls (terminate the active OCR worker)
 - [x] Retry by running recognition again
 - [ ] OCR layout and text editing
 - [x] Search filenames and recognized OCR text in the local library
@@ -44,7 +44,7 @@
 - [ ] TXT and image export
 - [x] Versioned `.lelelescanner` JSON backup with document metadata, original images, OCR results, and page settings
 - [x] Restore backups as additional documents without overwriting existing records
-- [ ] Import validation and recovery
+- [ ] Deeper import validation, damaged-backup recovery, and stress testing
 
 ## Phase 7 — Advanced scanning
 - [ ] Book spreads and spine detection
