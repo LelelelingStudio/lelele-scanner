@@ -854,13 +854,21 @@ async function refreshLibrary(): Promise<void> {
       const preview = document.createElement("span");
       preview.className = "document-card-icon";
       if (pages.length > 0) {
-        const thumbnail = document.createElement("img");
-        thumbnail.className = "document-card-thumbnail";
-        thumbnail.alt = "";
-        const thumbnailUrl = URL.createObjectURL(pages[0].blob);
-        imageUrls.push(thumbnailUrl);
-        thumbnail.src = thumbnailUrl;
-        preview.append(thumbnail);
+        preview.classList.add("has-thumbnails");
+        const thumbnails = document.createElement("span");
+        thumbnails.className = "document-card-thumbnails";
+        pages.slice(0, 3).forEach((page, index) => {
+          const thumbnail = document.createElement("img");
+          thumbnail.className = "document-card-thumbnail";
+          thumbnail.alt = "";
+          thumbnail.loading = "lazy";
+          thumbnail.dataset.previewIndex = String(index);
+          const thumbnailUrl = URL.createObjectURL(page.blob);
+          imageUrls.push(thumbnailUrl);
+          thumbnail.src = thumbnailUrl;
+          thumbnails.append(thumbnail);
+        });
+        preview.append(thumbnails);
         const pageCount = document.createElement("span");
         pageCount.className = "document-card-page-count";
         pageCount.textContent = String(pages.length);
