@@ -253,11 +253,6 @@ async function startCamera(): Promise<void> {
   if (!panel || !video || !capture) return;
 
   stopCameraStream();
-  if (!activeCameraDocumentId) {
-    const document = await createDocument("扫描文档");
-    activeCameraDocumentId = document.id;
-    selectedDocumentId = document.id;
-  }
   const requestId = cameraRequestId;
   panel.classList.remove("hidden");
   capture.disabled = true;
@@ -333,28 +328,13 @@ async function captureCameraFrame(): Promise<void> {
     });
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const file = new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" });
-    const [savedRecord] = await saveImages([file], activeCameraDocumentId ?? undefined);
-
-    // Update the visible library incrementally instead of reloading every stored image blob.
-    const grid = document.querySelector<HTMLDivElement>("#image-grid");
-    const count = document.querySelector<HTMLSpanElement>("#image-count");
-    const query = librarySearch.trim().toLocaleLowerCase();
-    const matchesSearch = !query || savedRecord.name.toLocaleLowerCase().includes(query);
-    if (grid && count && matchesSearch) {
-      const card = createImageCard(savedRecord, t, ocrLanguage);
-      grid.querySelector(".empty-state")?.remove();
-      grid.prepend(card);
+    if (!activeCameraDocumentId) {
+      const newDocument = await createDocument("扫描文档");
+      activeCameraDocumentId = newDocument.id;
     }
-    if (count) {
-      const match = count.textContent?.match(/^([0-9]+)\s*\/\s*([0-9]+)/);
-      if (match) {
-        const visible = Number(match[1]) + (matchesSearch ? 1 : 0);
-        const total = Number(match[2]) + 1;
-        count.textContent = `${visible} / ${total} ${t.count}`;
-      } else {
-        count.textContent = `1 / 1 ${t.count}`;
-      }
-    }
+    selectedDocumentId = activeCameraDocumentId;
+    await saveImages([file], activeCameraDocumentId);
+    await refreshLibrary();
     setStatus(t.cameraSaved);
   } catch (error) {
     console.error(error);
