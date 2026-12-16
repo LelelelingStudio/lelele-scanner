@@ -5,24 +5,44 @@ interface PdfPageImage {
   bytes: Uint8Array; width: number; height: number; sourceWidth: number; sourceHeight: number;
   rotation: number; flipX: boolean; flipY: boolean; ocrText: string; ocrLines: PdfOcrLine[];
 }
+const MAX_PAGE_DIMENSION = 2400;
+const JPEG_QUALITY = 0.88;
+
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode a PDF page.")), "image/jpeg", 0.92));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode a PDF page.")), "image/jpeg", JPEG_QUALITY));
 }
 async function preparePage(record: LocalImage): Promise<PdfPageImage> {
   const bitmap = await createImageBitmap(record.blob);
-  const sourceWidth = bitmap.width, sourceHeight = bitmap.height;
-  const rotation = ((record.rotation ?? 0) % 360 + 360) % 360;
-  const swap = rotation === 90 || rotation === 270;
-  const width = swap ? bitmap.height : bitmap.width, height = swap ? bitmap.width : bitmap.height;
-  const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) { bitmap.close(); throw new Error("Canvas 2D context is unavailable."); }
-  context.translate(width / 2, height / 2); context.rotate(rotation * Math.PI / 180);
-  context.scale(record.flipX ? -1 : 1, record.flipY ? -1 : 1);
-  context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2); bitmap.close();
-  const blob = await canvasBlob(canvas);
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height, sourceWidth, sourceHeight, rotation,
-    flipX: Boolean(record.flipX), flipY: Boolean(record.flipY), ocrText: record.ocrText ?? "", ocrLines: record.ocrLines ?? [] };
+  try {
+    const sourceWidth = bitmap.width, sourceHeight = bitmap.height;
+    const rotation = ((record.rotation ?? 0) % 360 + 360) % 360;
+    const swap = rotation === 90 || rotation === 270;
+    const rotatedWidth = swap ? bitmap.height : bitmap.width;
+    const rotatedHeight = swap ? bitmap.width : bitmap.height;
+    const scale = Math.min(1, MAX_PAGE_DIMENSION / Math.max(rotatedWidth, rotatedHeight));
+    const width = Math.max(1, Math.round(rotatedWidth * scale));
+    const height = Math.max(1, Math.round(rotatedHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D context is unavailable.");
+    context.translate(width / 2, height / 2);
+    context.rotate(rotation * Math.PI / 180);
+    context.scale((record.flipX ? -1 : 1) * scale, (record.flipY ? -1 : 1) * scale);
+    context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+    const blob = await canvasBlob(canvas);
+    canvas.width = 0;
+    canvas.height = 0;
+    return {
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+      width, height, sourceWidth, sourceHeight, rotation,
+      flipX: Boolean(record.flipX), flipY: Boolean(record.flipY),
+      ocrText: record.ocrText ?? "", ocrLines: record.ocrLines ?? []
+    };
+  } finally {
+    bitmap.close();
+  }
 }
 function ascii(value: string): Uint8Array { return new TextEncoder().encode(value); }
 function utf16Hex(value: string): string {
@@ -101,21 +121,23 @@ function buildPdf(pages: PdfPageImage[]): Blob {
   let table=`xref\n0 ${count+1}\n0000000000 65535 f \n`;
   for(let id=1;id<=count;id++) table+=`${String(offsets[id]).padStart(10,"0")} 00000 n \n`;
   table+=`trailer\n<< /Size ${count+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`; append(ascii(table));
-  const buffer=new ArrayBuffer(length), output=new Uint8Array(buffer); let offset=0;
-  for(const chunk of chunks){output.set(chunk,offset);offset+=chunk.length;}
-  return new Blob([buffer],{type:"application/pdf"});
+  return new Blob(chunks,{type:"application/pdf"});
 }
-async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:string):Promise<void>{
+async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:string,onProgress?:(current:number,total:number)=>void):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
-  const pages:PdfPageImage[]=[]; for(const record of records) pages.push(await preparePage(record));
+  const pages:PdfPageImage[]=[];
+  for(let index=0;index<records.length;index++){
+    onProgress?.(index+1,records.length);
+    pages.push(await preparePage(records[index]));
+  }
   const blob=buildPdf(pages), url=URL.createObjectURL(blob), link=document.createElement("a");
   const safeTitle=documentTitle?.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/[. ]+$/g,"").slice(0,80);
-  link.href=url;link.download=`${safeTitle || `lelele-scanner-${suffix}`}-${new Date().toISOString().slice(0,10)}.pdf`;
+  link.href=url;link.download=`${safeTitle || `lelele-scanner-${suffix === "searchable" ? "all-documents" : suffix}`}-${new Date().toISOString().slice(0,10)}.pdf`;
   document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function exportImagesToPdf(records:LocalImage[]):Promise<void>{await downloadPdf(records,"images");}
-export async function exportSearchablePdf(records:LocalImage[],documentTitle?:string):Promise<void>{
+export async function exportSearchablePdf(records:LocalImage[],documentTitle?:string,onProgress?:(current:number,total:number)=>void):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
   if(records.some(r=>!r.ocrUpdatedAt)) throw new Error("Run OCR on every image before exporting a searchable PDF.");
-  await downloadPdf(records,"searchable",documentTitle);
+  await downloadPdf(records,"searchable",documentTitle,onProgress);
 }
