@@ -300,3 +300,32 @@ html[data-theme=system]{color-scheme:light}
 }
 
 .guide-welcome { margin: 13px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+
+/* Keep page ordering visible in document view */
+.page-order-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px 12px;
+}
+.page-number {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+.page-order-controls .small-button {
+  min-width: 42px;
+  min-height: 35px;
+  font-size: 11px;
+}
+.page-order-controls .small-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+@media (max-width: 560px) {
+  .page-order-controls { padding-inline: 9px; }
+  .page-order-controls .small-button { min-height: 38px; }
+}
