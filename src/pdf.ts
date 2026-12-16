@@ -124,7 +124,7 @@ function buildPdf(pages: PdfPageImage[]): Blob {
   let table=`xref\n0 ${count+1}\n0000000000 65535 f \n`;
   for(let id=1;id<=count;id++) table+=`${String(offsets[id]).padStart(10,"0")} 00000 n \n`;
   table+=`trailer\n<< /Size ${count+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`; append(ascii(table));
-  return new Blob(chunks,{type:"application/pdf"});
+  return new Blob(chunks.map((chunk) => Uint8Array.from(chunk).buffer as ArrayBuffer),{type:"application/pdf"});
 }
 async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:string,onProgress?:(current:number,total:number)=>void):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
