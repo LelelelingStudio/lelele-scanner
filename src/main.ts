@@ -927,6 +927,7 @@ function render(): void {
       <div class="guide-backdrop hidden" id="guide-backdrop">
         <section class="guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
           <div class="guide-topline"><span>${t.guideWelcomeTitle}</span><button class="guide-close" id="guide-close" type="button" aria-label="${t.guideSkip}">×</button></div>
+          <p class="guide-welcome">${t.guideWelcomeText}</p>
           <p class="guide-step" id="guide-step"></p>
           <div class="guide-progress" id="guide-progress" aria-hidden="true"></div>
           <h2 id="guide-title"></h2>
