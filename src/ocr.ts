@@ -39,7 +39,7 @@ export async function recognizeImage(
   const terminate = async (): Promise<void> => {
     if (terminated) return;
     terminated = true;
-    await terminate();
+    await worker.terminate();
   };
 
   try {
@@ -62,6 +62,6 @@ export async function recognizeImage(
       .map((line) => ({ text: line.text.trim(), left: line.bbox.x0, top: line.bbox.y0, right: line.bbox.x1, bottom: line.bbox.y1 }));
     return { text: result.data.text.trim(), lines };
   } finally {
-    await worker.terminate();
+    await terminate();
   }
 }
