@@ -71,8 +71,11 @@ function makeToUnicodeCMap(pages: PdfPageImage[]): Uint8Array {
 }
 function transformedBounds(page: PdfPageImage, line: PdfOcrLine): {left:number;top:number;right:number;bottom:number} {
   const radians=page.rotation*Math.PI/180;
+  const rotatedSourceWidth = page.rotation === 90 || page.rotation === 270 ? page.sourceHeight : page.sourceWidth;
+  const scale = page.width / rotatedSourceWidth;
   const points=[[line.left,line.top],[line.right,line.top],[line.left,line.bottom],[line.right,line.bottom]].map(([x,y])=>{
-    const dx=(x-page.sourceWidth/2)*(page.flipX?-1:1), dy=(y-page.sourceHeight/2)*(page.flipY?-1:1);
+    const dx=(x-page.sourceWidth/2)*(page.flipX?-1:1)*scale;
+    const dy=(y-page.sourceHeight/2)*(page.flipY?-1:1)*scale;
     return {x:page.width/2+dx*Math.cos(radians)-dy*Math.sin(radians),y:page.height/2+dx*Math.sin(radians)+dy*Math.cos(radians)};
   });
   return {left:Math.min(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),right:Math.max(...points.map(p=>p.x)),bottom:Math.max(...points.map(p=>p.y))};
