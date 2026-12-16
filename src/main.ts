@@ -40,6 +40,10 @@ const copy = {
     deleteDocument: "删除文档",
     confirmDeleteDocument: "确定删除这份文档及其中的所有页面吗？此操作无法撤销。",
     documentDeleted: "文档及其页面已删除。",
+    emptyDocumentTitle: "这份文档还没有页面",
+    emptyDocumentText: "可以导入图片，或使用摄像头扫描，页面会自动保存在这份文档中。",
+    addFirstPage: "添加第一页",
+    documentUpdated: "更新于",
     download: "下载原图",
     language: "语言",
     theme: "主题",
@@ -106,6 +110,10 @@ const copy = {
     deleteDocument: "Delete document",
     confirmDeleteDocument: "Delete this document and all its pages? This cannot be undone.",
     documentDeleted: "Document and its pages deleted.",
+    emptyDocumentTitle: "This document has no pages yet",
+    emptyDocumentText: "Import images or scan with your camera. New pages will be saved in this document.",
+    addFirstPage: "Add the first page",
+    documentUpdated: "Updated",
     download: "Download original",
     language: "Language",
     theme: "Theme",
@@ -705,8 +713,21 @@ async function refreshLibrary(): Promise<void> {
           const empty = document.createElement("div");
           empty.className = "empty-state";
           const description = document.createElement("p");
-          description.textContent = pages.length ? t.noSearchResults : (locale === "zh-CN" ? "这份文档还没有页面。" : "This document has no pages yet.");
-          empty.append(description);
+          description.textContent = pages.length ? t.noSearchResults : t.emptyDocumentText;
+          if (pages.length === 0) {
+            const emptyHeading = document.createElement("h3");
+            emptyHeading.textContent = t.emptyDocumentTitle;
+            const addFirstPage = document.createElement("button");
+            addFirstPage.type = "button";
+            addFirstPage.className = "primary";
+            addFirstPage.textContent = t.addFirstPage;
+            addFirstPage.addEventListener("click", () => {
+              document.querySelector<HTMLInputElement>("#files")?.click();
+            });
+            empty.append(emptyHeading, description, addFirstPage);
+          } else {
+            empty.append(description);
+          }
           grid.append(empty);
         } else {
           filteredPages.forEach((record) => {
@@ -770,7 +791,9 @@ async function refreshLibrary(): Promise<void> {
       const meta = document.createElement("small");
       const pageLabel = locale === "zh-CN" ? "页" : "pages";
       const emptyLabel = locale === "zh-CN" ? " · 空文档" : " · Empty document";
-      meta.textContent = `${pages.length} ${pageLabel}${pages.length === 0 ? emptyLabel : ""} · ${new Date(item.updatedAt).toLocaleDateString(locale)}`;
+      const totalSize = pages.reduce((sum, page) => sum + page.size, 0);
+      const updatedLabel = locale === "zh-CN" ? t.documentUpdated : t.documentUpdated;
+      meta.textContent = `${pages.length} ${pageLabel}${pages.length === 0 ? emptyLabel : ""} · ${formatSize(totalSize)} · ${updatedLabel} ${new Date(item.updatedAt).toLocaleDateString(locale)}`;
       info.append(title, meta);
       const arrow = document.createElement("span");
       arrow.className = "document-card-arrow";
