@@ -1088,7 +1088,7 @@ function render(): void {
     }
     setStatus(t.importing);
     try {
-      await saveImages(files, selectedDocumentId ?? undefined);
+      await saveImages(files, selectedDocumentId ?? undefined, locale === "zh-CN" ? "导入的文档" : "Imported document");
       setStatus(t.imported.replace("{count}", String(files.length)));
       await refreshLibrary();
     } catch (error) {
