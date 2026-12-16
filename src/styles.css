@@ -403,3 +403,17 @@ html[data-theme=system]{color-scheme:light}
 @media (max-width: 560px) {
   .document-card-icon.has-thumbnails { padding: 4px; }
 }
+
+
+.action-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 560px) {
+  .action-hint {
+    max-width: 34rem;
+    font-size: 12px;
+  }
+}
