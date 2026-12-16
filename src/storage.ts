@@ -153,16 +153,89 @@ export async function updateDocumentTitle(id: string, title: string): Promise<vo
 export async function getDocumentImages(documentId: string): Promise<LocalImage[]> {
   const database = await openDatabase();
   try {
-    const records = await new Promise<LocalImage[]>((resolve, reject) => {
-      const request = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
-      request.onsuccess = () => resolve(
-        (request.result as LocalImage[])
-          .filter((record) => record.documentId === documentId)
+    return await new Promise<LocalImage[]>((resolve, reject) => {
+      const transaction = database.transaction([STORE_NAME, DOCUMENT_STORE_NAME], "readonly");
+      const imageRequest = transaction.objectStore(STORE_NAME).getAll();
+      const documentRequest = transaction.objectStore(DOCUMENT_STORE_NAME).get(documentId);
+      let records: LocalImage[] | null = null;
+      let pageIds: string[] | null = null;
+      const finish = (): void => {
+        if (!records || !pageIds) return;
+        const byId = new Map(records.map((record) => [record.id, record]));
+        const ordered = pageIds.map((id) => byId.get(id)).filter((record): record is LocalImage => Boolean(record));
+        const included = new Set(ordered.map((record) => record.id));
+        records
+          .filter((record) => !included.has(record.id))
           .sort((a, b) => a.createdAt - b.createdAt)
-      );
-      request.onerror = () => reject(request.error ?? new Error("Could not read document pages."));
+          .forEach((record) => ordered.push(record));
+        resolve(ordered);
+      };
+      imageRequest.onsuccess = () => {
+        records = (imageRequest.result as LocalImage[]).filter((record) => record.documentId === documentId);
+        finish();
+      };
+      documentRequest.onsuccess = () => {
+        const document = documentRequest.result as LocalDocument | undefined;
+        pageIds = document?.pageIds ?? [];
+        finish();
+      };
+      imageRequest.onerror = () => reject(imageRequest.error ?? new Error("Could not read document pages."));
+      documentRequest.onerror = () => reject(documentRequest.error ?? new Error("Could not read document order."));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not read document pages."));
     });
-    return records;
+  } finally {
+    database.close();
+  }
+}
+
+export async function reorderDocumentPages(documentId: string, pageIds: string[]): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction([STORE_NAME, DOCUMENT_STORE_NAME], "readwrite");
+      const imageRequest = transaction.objectStore(STORE_NAME).getAll();
+      const documentRequest = transaction.objectStore(DOCUMENT_STORE_NAME).get(documentId);
+      let imagesReady = false;
+      let documentReady = false;
+      let records: LocalImage[] = [];
+      let currentDocument: LocalDocument | undefined;
+      const update = (): void => {
+        if (!imagesReady || !documentReady) return;
+        if (!currentDocument) {
+          transaction.abort();
+          return;
+        }
+        const actualIds = records
+          .filter((record) => record.documentId === documentId)
+          .map((record) => record.id);
+        const requested = new Set(pageIds);
+        if (requested.size !== pageIds.length || requested.size !== actualIds.length ||
+          actualIds.some((id) => !requested.has(id))) {
+          transaction.abort();
+          return;
+        }
+        transaction.objectStore(DOCUMENT_STORE_NAME).put({
+          ...currentDocument,
+          pageIds: [...pageIds],
+          updatedAt: Date.now()
+        });
+      };
+      imageRequest.onsuccess = () => {
+        records = imageRequest.result as LocalImage[];
+        imagesReady = true;
+        update();
+      };
+      documentRequest.onsuccess = () => {
+        currentDocument = documentRequest.result as LocalDocument | undefined;
+        documentReady = true;
+        update();
+      };
+      imageRequest.onerror = () => reject(imageRequest.error ?? new Error("Could not verify document pages."));
+      documentRequest.onerror = () => reject(documentRequest.error ?? new Error("Could not read document order."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not reorder document pages."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Page order update was cancelled."));
+    });
   } finally {
     database.close();
   }
