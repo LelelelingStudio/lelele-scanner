@@ -37,6 +37,20 @@ const copy = {
     emptyText: "选择一张或多张 JPG、PNG、WebP 等图片，开始建立你的本地文档库。",
     chooseImages: "选择图片开始",
     nothingToExport: "添加页面后即可导出 PDF。",
+    help: "使用指南",
+    guideWelcomeTitle: "几步开始使用",
+    guideWelcomeText: "Lelele Scanner 可以把纸张照片整理成文档，并在本地完成文字识别和 PDF 导出。",
+    guideSteps: [
+      { title: "导入图片", text: "选择手机或电脑里的纸张照片。支持一次选择多张图片，它们会组成一份文档。" },
+      { title: "拍摄纸张", text: "也可以打开摄像头扫描。拍摄后会自动保存到本地；请把整张纸放进画面。" },
+      { title: "整理页面和识别文字", text: "打开文档后，可以调整页面顺序、旋转图片，也可以识别页面中的文字。" },
+      { title: "导出 PDF", text: "点击导出 PDF，系统会自动为尚未识别的页面进行文字识别，并生成可搜索 PDF。" }
+    ],
+    guideSkip: "跳过引导",
+    guidePrevious: "上一步",
+    guideNext: "下一步",
+    guideFinish: "开始使用",
+    guideStep: "第 {current} 步，共 {total} 步",
     count: "张图片",
     delete: "删除",
     deleteDocument: "删除文档",
@@ -109,6 +123,20 @@ const copy = {
     emptyText: "Choose one or more JPG, PNG, WebP, or other image files to start your local library.",
     chooseImages: "Choose images to get started",
     nothingToExport: "Add pages before exporting a PDF.",
+    help: "Quick guide",
+    guideWelcomeTitle: "Get started in a few steps",
+    guideWelcomeText: "Lelele Scanner turns paper photos into documents, with local text recognition and PDF export.",
+    guideSteps: [
+      { title: "Import images", text: "Choose photos of your documents from your phone or computer. Select multiple images to add them to one document." },
+      { title: "Capture a page", text: "You can also scan with your camera. Captured pages are saved locally. Keep the whole page in view." },
+      { title: "Organize and recognize", text: "Open a document to reorder pages, rotate images, or recognize the text on a page." },
+      { title: "Export a PDF", text: "Choose Export PDF. Pages that have not been recognized yet are processed automatically to create a searchable PDF." }
+    ],
+    guideSkip: "Skip guide",
+    guidePrevious: "Previous",
+    guideNext: "Next",
+    guideFinish: "Start using",
+    guideStep: "Step {current} of {total}",
     count: "image(s)",
     delete: "Delete",
     deleteDocument: "Delete document",
@@ -865,6 +893,7 @@ function render(): void {
       <header class="topbar">
         <a class="brand" href="#"><span class="brand-mark">L</span><span>Lelele <b>Scanner</b></span></a>
         <div class="controls">
+          <button class="small-button guide-help" id="help-guide" type="button">${t.help}</button>
           <label><span>${t.language}</span><select id="locale"><option value="zh-CN" ${locale === "zh-CN" ? "selected" : ""}>简体中文</option><option value="en-US" ${locale === "en-US" ? "selected" : ""}>English</option></select></label>
           <label><span>${t.theme}</span><select id="theme"><option value="system" ${theme === "system" ? "selected" : ""}>${t.system}</option><option value="light" ${theme === "light" ? "selected" : ""}>${t.light}</option><option value="dark" ${theme === "dark" ? "selected" : ""}>${t.dark}</option></select></label>
         </div>
@@ -895,7 +924,75 @@ function render(): void {
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
       </main>
       <footer><span>${t.footer}</span><a href="https://github.com/LelelelingStudio/lelele-scanner" target="_blank" rel="noreferrer">GitHub ↗</a></footer>
+      <div class="guide-backdrop hidden" id="guide-backdrop">
+        <section class="guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
+          <div class="guide-topline"><span>${t.help}</span><button class="guide-close" id="guide-close" type="button" aria-label="${t.guideSkip}">×</button></div>
+          <p class="guide-step" id="guide-step"></p>
+          <div class="guide-progress" id="guide-progress" aria-hidden="true"></div>
+          <h2 id="guide-title"></h2>
+          <p class="guide-description" id="guide-description"></p>
+          <div class="guide-actions">
+            <button class="secondary" id="guide-skip" type="button">${t.guideSkip}</button>
+            <div><button class="secondary" id="guide-previous" type="button">${t.guidePrevious}</button><button class="primary" id="guide-next" type="button">${t.guideNext}</button></div>
+          </div>
+        </section>
+      </div>
     </div>`;
+
+  const guideBackdrop = document.querySelector<HTMLDivElement>("#guide-backdrop");
+  const guideTitle = document.querySelector<HTMLHeadingElement>("#guide-title");
+  const guideDescription = document.querySelector<HTMLParagraphElement>("#guide-description");
+  const guideStepLabel = document.querySelector<HTMLParagraphElement>("#guide-step");
+  const guideProgress = document.querySelector<HTMLDivElement>("#guide-progress");
+  const guidePrevious = document.querySelector<HTMLButtonElement>("#guide-previous");
+  const guideNext = document.querySelector<HTMLButtonElement>("#guide-next");
+  const guideSteps = t.guideSteps;
+  let guideIndex = 0;
+  const closeGuide = (remember: boolean) => {
+    guideBackdrop?.classList.add("hidden");
+    if (remember) localStorage.setItem("lelele-guide-seen", "true");
+    document.querySelector<HTMLButtonElement>("#help-guide")?.focus();
+  };
+  const updateGuide = () => {
+    if (!guideTitle || !guideDescription || !guideStepLabel || !guideProgress || !guidePrevious || !guideNext) return;
+    const step = guideSteps[guideIndex];
+    guideTitle.textContent = guideIndex === 0 ? t.guideWelcomeTitle : step.title;
+    guideDescription.textContent = guideIndex === 0 ? t.guideWelcomeText : step.text;
+    guideStepLabel.textContent = t.guideStep.replace("{current}", String(guideIndex + 1)).replace("{total}", String(guideSteps.length));
+    guideProgress.replaceChildren(...guideSteps.map((_, index) => {
+      const dot = document.createElement("span");
+      if (index <= guideIndex) dot.className = "active";
+      return dot;
+    }));
+    guidePrevious.disabled = guideIndex === 0;
+    guidePrevious.style.visibility = guideIndex === 0 ? "hidden" : "visible";
+    guideNext.textContent = guideIndex === guideSteps.length - 1 ? t.guideFinish : t.guideNext;
+  };
+  const openGuide = () => {
+    guideIndex = 0;
+    updateGuide();
+    guideBackdrop?.classList.remove("hidden");
+    document.querySelector<HTMLButtonElement>("#guide-next")?.focus();
+  };
+  document.querySelector<HTMLButtonElement>("#help-guide")?.addEventListener("click", openGuide);
+  document.querySelector<HTMLButtonElement>("#guide-close")?.addEventListener("click", () => closeGuide(true));
+  document.querySelector<HTMLButtonElement>("#guide-skip")?.addEventListener("click", () => closeGuide(true));
+  guidePrevious?.addEventListener("click", () => {
+    guideIndex = Math.max(0, guideIndex - 1);
+    updateGuide();
+  });
+  guideNext?.addEventListener("click", () => {
+    if (guideIndex < guideSteps.length - 1) {
+      guideIndex += 1;
+      updateGuide();
+    } else {
+      closeGuide(true);
+    }
+  });
+  guideBackdrop?.addEventListener("click", (event) => {
+    if (event.target === guideBackdrop) closeGuide(true);
+  });
+  if (localStorage.getItem("lelele-guide-seen") !== "true") openGuide();
 
   document.querySelector<HTMLSelectElement>("#locale")?.addEventListener("change", (event) => {
     locale = (event.target as HTMLSelectElement).value as Locale;
