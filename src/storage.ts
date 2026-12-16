@@ -546,7 +546,7 @@ export async function restoreBackupFile(file: File): Promise<{ documents: number
       type: item.type.slice(0, 128) || "application/octet-stream",
       size: bytes.byteLength,
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
-      blob: new Blob([bytes], { type: typeof item.type === "string" ? item.type : "application/octet-stream" }),
+      blob: new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: typeof item.type === "string" ? item.type : "application/octet-stream" }),
       documentId,
       ...(typeof item.ocrText === "string" ? { ocrText: item.ocrText } : {}),
       ...(typeof item.ocrLanguage === "string" ? { ocrLanguage: item.ocrLanguage } : {}),
