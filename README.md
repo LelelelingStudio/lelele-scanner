@@ -22,7 +22,7 @@
 - Multilingual OCR with on-demand language data and offline reuse after download.
 - Image-only PDF and searchable PDF export.
 - Local IndexedDB persistence and recovery.
-- Import/export using the dedicated `.lelelescanner` backup container format.
+- Import/export using a versioned `.lelelescanner` backup file (restores are additive and do not overwrite existing documents).
 - Batch task management with progress, cancellation, and recovery.
 - Future advanced modes for books, identity cards, and receipts.
 
