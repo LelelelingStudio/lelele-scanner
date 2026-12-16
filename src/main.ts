@@ -1,5 +1,5 @@
 import "./styles.css";
-import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, updateDocumentTitle, type LocalImage } from "./storage";
+import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, reorderDocumentPages, updateDocumentTitle, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -25,6 +25,9 @@ const copy = {
     import: "导入图片",
     addPages: "添加页面",
     renameDocument: "重命名",
+    movePageUp: "上移",
+    movePageDown: "下移",
+    pageOrderSaved: "页面顺序已更新。",
     save: "保存",
     cancel: "取消",
     scanMore: "继续扫描",
@@ -85,6 +88,9 @@ const copy = {
     import: "Import images",
     addPages: "Add pages",
     renameDocument: "Rename",
+    movePageUp: "Move up",
+    movePageDown: "Move down",
+    pageOrderSaved: "Page order updated.",
     save: "Save",
     cancel: "Cancel",
     scanMore: "Scan more pages",
@@ -373,7 +379,7 @@ function setStatus(message: string): void {
   if (status) status.textContent = message;
 }
 
-function createImageCard(record: LocalImage, t: typeof copy[Locale], language: OcrLanguage): HTMLElement {
+function createImageCard(record: LocalImage, t: typeof copy[Locale], language: OcrLanguage, pageOrder?: { index: number; pageIds: string[] }): HTMLElement {
   const card = document.createElement("article");
   card.className = "image-card";
 
@@ -514,6 +520,50 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
     }
   });
 
+  if (pageOrder) {
+    const moveUp = document.createElement("button");
+    moveUp.className = "small-button";
+    moveUp.type = "button";
+    moveUp.textContent = t.movePageUp;
+    moveUp.disabled = pageOrder.index === 0;
+    moveUp.addEventListener("click", async () => {
+      const nextOrder = [...pageOrder.pageIds];
+      [nextOrder[pageOrder.index - 1], nextOrder[pageOrder.index]] =
+        [nextOrder[pageOrder.index], nextOrder[pageOrder.index - 1]];
+      moveUp.disabled = true;
+      try {
+        await reorderDocumentPages(record.documentId!, nextOrder);
+        setStatus(t.pageOrderSaved);
+        await refreshLibrary();
+      } catch (error) {
+        console.error(error);
+        setStatus(t.importError);
+        moveUp.disabled = false;
+      }
+    });
+    const moveDown = document.createElement("button");
+    moveDown.className = "small-button";
+    moveDown.type = "button";
+    moveDown.textContent = t.movePageDown;
+    moveDown.disabled = pageOrder.index === pageOrder.pageIds.length - 1;
+    moveDown.addEventListener("click", async () => {
+      const nextOrder = [...pageOrder.pageIds];
+      [nextOrder[pageOrder.index], nextOrder[pageOrder.index + 1]] =
+        [nextOrder[pageOrder.index + 1], nextOrder[pageOrder.index]];
+      moveDown.disabled = true;
+      try {
+        await reorderDocumentPages(record.documentId!, nextOrder);
+        setStatus(t.pageOrderSaved);
+        await refreshLibrary();
+      } catch (error) {
+        console.error(error);
+        setStatus(t.importError);
+        moveDown.disabled = false;
+      }
+    });
+    actions.append(moveUp, moveDown);
+  }
+
   const advancedActions = document.createElement("details");
   advancedActions.className = "card-advanced";
   const advancedSummary = document.createElement("summary");
@@ -653,7 +703,14 @@ async function refreshLibrary(): Promise<void> {
           empty.append(description);
           grid.append(empty);
         } else {
-          filteredPages.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
+          filteredPages.forEach((record) => {
+            const pageIndex = pages.findIndex((page) => page.id === record.id);
+            const pageOrder = query ? undefined : {
+              index: pageIndex,
+              pageIds: pages.map((page) => page.id)
+            };
+            grid.append(createImageCard(record, t, ocrLanguage, pageOrder));
+          });
         }
         return;
       }
