@@ -62,6 +62,7 @@ const copy = {
     documentUpdated: "更新于",
     download: "下载原图",
     language: "语言",
+    autoLanguage: "自动（跟随设备）",
     theme: "主题",
     system: "跟随系统",
     light: "浅色",
@@ -148,6 +149,7 @@ const copy = {
     documentUpdated: "Updated",
     download: "Download original",
     language: "Language",
+    autoLanguage: "Automatic (device language)",
     theme: "Theme",
     system: "System",
     light: "Light",
@@ -182,10 +184,14 @@ const copy = {
   }
 } as const;
 
+type LocalePreference = "auto" | Locale;
 const storedLocale = localStorage.getItem("lelele-locale");
-let locale: Locale = storedLocale === "zh-CN" || storedLocale === "en-US"
-  ? storedLocale
-  : (navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US");
+let localePreference: LocalePreference = storedLocale === "zh-CN" || storedLocale === "en-US" ? storedLocale : "auto";
+function detectLocale(): Locale {
+  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+  return languages.some((language) => language.toLowerCase().startsWith("zh")) ? "zh-CN" : "en-US";
+}
+let locale: Locale = localePreference === "auto" ? detectLocale() : localePreference;
 const storedTheme = localStorage.getItem("lelele-theme");
 let theme: Theme = storedTheme === "light" || storedTheme === "dark" || storedTheme === "system"
   ? storedTheme
@@ -410,9 +416,10 @@ async function captureCameraFrame(): Promise<void> {
 }
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  if (bytes < 1024) return `${number.format(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${number.format(bytes / 1024)} KB`;
+  return `${number.format(bytes / (1024 * 1024))} MB`;
 }
 
 function clearImageUrls(): void {
@@ -444,7 +451,7 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   name.textContent = record.name;
   name.title = record.name;
   const meta = document.createElement("p");
-  meta.textContent = `${t.size}: ${formatSize(record.size)} · ${new Date(record.createdAt).toLocaleDateString(locale)}`;
+  meta.textContent = `${t.size}: ${formatSize(record.size)} · ${new Intl.DateTimeFormat(locale).format(new Date(record.createdAt))}`;
   details.append(name, meta);
 
   const actions = document.createElement("div");
@@ -894,7 +901,7 @@ function render(): void {
         <a class="brand" href="#"><span class="brand-mark">L</span><span>Lelele <b>Scanner</b></span></a>
         <div class="controls">
           <button class="small-button guide-help" id="help-guide" type="button">${t.help}</button>
-          <label><span>${t.language}</span><select id="locale"><option value="zh-CN" ${locale === "zh-CN" ? "selected" : ""}>简体中文</option><option value="en-US" ${locale === "en-US" ? "selected" : ""}>English</option></select></label>
+          <label><span>${t.language}</span><select id="locale"><option value="auto" ${localePreference === "auto" ? "selected" : ""}>${t.autoLanguage}</option><option value="zh-CN" ${locale === "zh-CN" && localePreference !== "auto" ? "selected" : ""}>简体中文</option><option value="en-US" ${locale === "en-US" && localePreference !== "auto" ? "selected" : ""}>English</option></select></label>
           <label><span>${t.theme}</span><select id="theme"><option value="system" ${theme === "system" ? "selected" : ""}>${t.system}</option><option value="light" ${theme === "light" ? "selected" : ""}>${t.light}</option><option value="dark" ${theme === "dark" ? "selected" : ""}>${t.dark}</option></select></label>
         </div>
       </header>
@@ -999,8 +1006,10 @@ function render(): void {
   if (localStorage.getItem("lelele-guide-seen") !== "true") openGuide();
 
   document.querySelector<HTMLSelectElement>("#locale")?.addEventListener("change", (event) => {
-    locale = (event.target as HTMLSelectElement).value as Locale;
-    localStorage.setItem("lelele-locale", locale);
+    const selected = (event.target as HTMLSelectElement).value;
+    localePreference = selected === "zh-CN" || selected === "en-US" ? selected : "auto";
+    localStorage.setItem("lelele-locale", localePreference);
+    locale = localePreference === "auto" ? detectLocale() : localePreference;
     render();
     void refreshLibrary();
   });
@@ -1082,6 +1091,14 @@ function render(): void {
 
 render();
 void refreshLibrary();
+window.addEventListener("languagechange", () => {
+  if (localePreference !== "auto") return;
+  const nextLocale = detectLocale();
+  if (nextLocale === locale) return;
+  locale = nextLocale;
+  render();
+  void refreshLibrary();
+});
 window.addEventListener("pagehide", stopCameraStream);
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
