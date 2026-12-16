@@ -1,5 +1,5 @@
 import "./styles.css";
-import { createDocument, deleteDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, reorderDocumentPages, updateDocumentTitle, type LocalImage } from "./storage";
+import { createDocument, createBackupBlob, deleteDocument, deleteImage, getDocumentImages, getDocuments, getImages, restoreBackupFile, saveImageOcr, saveImages, reorderDocumentPages, updateDocumentTitle, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -42,6 +42,7 @@ const copy = {
     chooseImages: "选择图片开始",
     nothingToExport: "添加页面后即可导出 PDF。",
     help: "使用指南",
+    backupExport: "导出本地备份", backupImport: "恢复备份", backupHint: "备份包含文档、原图、文字识别结果和页面设置。恢复会作为新文档加入，不会覆盖现有内容。", backupPreparing: "正在打包本地备份…", backupDone: "备份已生成。请妥善保存文件。", backupFailed: "备份操作失败，请检查可用存储空间和文件格式。", backupConfirm: "将备份中的文档添加到当前文档库？现有文档不会被覆盖。", backupRestored: "备份恢复完成：{documents} 份文档，{images} 张图片。", backupInvalid: "无法读取备份。请确认这是有效的 Lelele Scanner 备份文件。",
     guideWelcomeTitle: "几步开始使用",
     guideWelcomeText: "Lelele Scanner 可以把纸张照片整理成文档，并在本地完成文字识别和 PDF 导出。",
     guideSteps: [
@@ -133,6 +134,7 @@ const copy = {
     chooseImages: "Choose images to get started",
     nothingToExport: "Add pages before exporting a PDF.",
     help: "Quick guide",
+    backupExport: "Create local backup", backupImport: "Restore backup", backupHint: "Backups include documents, original images, OCR text, and page settings. Restore adds new documents without replacing existing ones.", backupPreparing: "Preparing local backup…", backupDone: "Backup created. Store the file somewhere safe.", backupFailed: "Backup operation failed. Check available storage and file format.", backupConfirm: "Add the documents in this backup to your library? Existing documents will not be replaced.", backupRestored: "Backup restored: {documents} documents, {images} images.", backupInvalid: "Could not read this backup. Make sure it is a valid Lelele Scanner backup file.",
     guideWelcomeTitle: "Get started in a few steps",
     guideWelcomeText: "Lelele Scanner turns paper photos into documents, with local text recognition and PDF export.",
     guideSteps: [
@@ -976,7 +978,7 @@ function render(): void {
           </section>
         </section>
         <section class="library-section">
-          <div class="library-heading"><div><div class="eyebrow">${t.documentsLabel}</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><span id="image-count" class="image-count">…</span><button class="secondary export-library-button" id="export-pdf" type="button">${t.exportPdf}</button></div></div><details class="advanced-settings"><summary>${t.advancedSettings}</summary><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label></details>
+          <div class="library-heading"><div><div class="eyebrow">${t.documentsLabel}</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><span id="image-count" class="image-count">…</span><button class="secondary export-library-button" id="export-pdf" type="button">${t.exportPdf}</button></div></div><details class="advanced-settings"><summary>${t.advancedSettings}</summary><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label><div class="backup-tools"><p>${t.backupHint}</p><button class="small-button" id="backup-export" type="button">${t.backupExport}</button><button class="small-button" id="backup-import" type="button">${t.backupImport}</button><input id="backup-file" type="file" accept=".lelelescanner,application/json" hidden></div></details>
           <div class="image-grid" id="image-grid"></div>
         </section>
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
@@ -1123,6 +1125,53 @@ function render(): void {
       setStatus(t.pdfFailed);
     } finally {
       button.disabled = false;
+    }
+  });
+
+  document.querySelector<HTMLButtonElement>("#backup-export")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    setStatus(t.backupPreparing);
+    try {
+      const blob = await createBackupBlob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = \`lelele-scanner-backup-\${new Date().toISOString().slice(0, 10)}.lelelescanner\`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setStatus(t.backupDone);
+    } catch (error) {
+      console.error(error);
+      setStatus(t.backupFailed);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.querySelector<HTMLButtonElement>("#backup-import")?.addEventListener("click", () => {
+    document.querySelector<HTMLInputElement>("#backup-file")?.click();
+  });
+  document.querySelector<HTMLInputElement>("#backup-file")?.addEventListener("change", async (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!window.confirm(t.backupConfirm)) {
+      input.value = "";
+      return;
+    }
+    setStatus(t.backupPreparing);
+    try {
+      const restored = await restoreBackupFile(file);
+      selectedDocumentId = null;
+      setStatus(t.backupRestored.replace("{documents}", String(restored.documents)).replace("{images}", String(restored.images)));
+      await refreshLibrary();
+    } catch (error) {
+      console.error(error);
+      setStatus(t.backupInvalid);
+    } finally {
+      input.value = "";
     }
   });
 
