@@ -23,6 +23,9 @@ const copy = {
     cameraNoFrame: "摄像头画面尚未准备好，请稍候。",
     cameraEdgeHint: "将纸张完整放入画面，尽量让背景与纸张形成明显反差。轮廓提示为实验功能。",
     import: "导入图片",
+    addPages: "添加页面",
+    scanMore: "继续扫描",
+    newScanDocument: "扫描文档",
     library: "我的文档",
     emptyTitle: "这里还没有图片",
     emptyText: "选择一张或多张 JPG、PNG、WebP 等图片，开始建立你的本地文档库。",
@@ -77,6 +80,9 @@ const copy = {
     cameraCaptureFailed: "Capture failed. Please try again.", cameraNoFrame: "The camera is not ready yet. Please wait a moment.",
     cameraEdgeHint: "Fit the whole page in view. A contrasting background helps. Edge highlighting is experimental.",
     import: "Import images",
+    addPages: "Add pages",
+    scanMore: "Scan more pages",
+    newScanDocument: "Scanned document",
     library: "My documents",
     emptyTitle: "No images yet",
     emptyText: "Choose one or more JPG, PNG, WebP, or other image files to start your local library.",
@@ -253,6 +259,7 @@ async function startCamera(): Promise<void> {
   if (!panel || !video || !capture) return;
 
   stopCameraStream();
+  activeCameraDocumentId = selectedDocumentId;
   const requestId = cameraRequestId;
   panel.classList.remove("hidden");
   capture.disabled = true;
@@ -329,7 +336,7 @@ async function captureCameraFrame(): Promise<void> {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const file = new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" });
     if (!activeCameraDocumentId) {
-      const newDocument = await createDocument("扫描文档");
+      const newDocument = await createDocument(t.newScanDocument);
       activeCameraDocumentId = newDocument.id;
     }
     selectedDocumentId = activeCameraDocumentId;
@@ -564,6 +571,10 @@ async function refreshLibrary(): Promise<void> {
               (record.ocrText ?? "").toLocaleLowerCase().includes(query))
           : pages;
         count.textContent = `${filteredPages.length} / ${pages.length} ${t.count}`;
+        const importButton = document.querySelector<HTMLButtonElement>("#import");
+        const scanButton = document.querySelector<HTMLButtonElement>("#scan");
+        if (importButton) importButton.textContent = t.addPages;
+        if (scanButton) scanButton.textContent = t.scanMore;
         const back = document.createElement("button");
         back.className = "secondary document-back";
         back.type = "button";
@@ -594,6 +605,10 @@ async function refreshLibrary(): Promise<void> {
         return;
       }
     }
+    const importButton = document.querySelector<HTMLButtonElement>("#import");
+    const scanButton = document.querySelector<HTMLButtonElement>("#scan");
+    if (importButton) importButton.textContent = t.import;
+    if (scanButton) scanButton.textContent = t.scan;
     count.textContent = `${documents.length} ${locale === "zh-CN" ? "份文档" : "documents"} · ${images.length} ${t.count}`;
     if (documents.length === 0) {
       const empty = document.createElement("div");
