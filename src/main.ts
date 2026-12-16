@@ -1,5 +1,5 @@
 import "./styles.css";
-import { deleteImage, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
+import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, type LocalDocument, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -132,6 +132,8 @@ let cameraFacing: "environment" | "user" = "environment";
 let cameraRequestId = 0;
 let edgeDetectionTimer: number | null = null;
 let librarySearch = "";
+let selectedDocumentId: string | null = null;
+let activeCameraDocumentId: string | null = null;
 const storedOcrLanguage = localStorage.getItem("lelele-ocr-language");
 let ocrLanguage: OcrLanguage = storedOcrLanguage === "chi_sim" || storedOcrLanguage === "eng"
   ? storedOcrLanguage
@@ -250,6 +252,11 @@ async function startCamera(): Promise<void> {
   if (!panel || !video || !capture) return;
 
   stopCameraStream();
+  if (!activeCameraDocumentId) {
+    const document = await createDocument("扫描文档");
+    activeCameraDocumentId = document.id;
+    selectedDocumentId = document.id;
+  }
   const requestId = cameraRequestId;
   panel.classList.remove("hidden");
   capture.disabled = true;
@@ -325,7 +332,7 @@ async function captureCameraFrame(): Promise<void> {
     });
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const file = new File([blob], `scan-${timestamp}.jpg`, { type: "image/jpeg" });
-    const [savedRecord] = await saveImages([file]);
+    const [savedRecord] = await saveImages([file], activeCameraDocumentId ?? undefined);
 
     // Update the visible library incrementally instead of reloading every stored image blob.
     const grid = document.querySelector<HTMLDivElement>("#image-grid");
@@ -563,27 +570,69 @@ async function refreshLibrary(): Promise<void> {
   grid.replaceChildren();
 
   try {
+    const documents = await getDocuments();
     const images = await getImages();
     const query = librarySearch.trim().toLocaleLowerCase();
-    const filteredImages = query
-      ? images.filter((record) =>
-          record.name.toLocaleLowerCase().includes(query) ||
-          (record.ocrText ?? "").toLocaleLowerCase().includes(query)
-        )
-      : images;
-    count.textContent = `${filteredImages.length} / ${images.length} ${t.count}`;
-    if (images.length === 0) {
+    if (selectedDocumentId) {
+      const document = documents.find((item) => item.id === selectedDocumentId);
+      if (!document) selectedDocumentId = null;
+      else {
+        const pages = await getDocumentImages(selectedDocumentId);
+        const filteredPages = query
+          ? pages.filter((record) => record.name.toLocaleLowerCase().includes(query) ||
+              (record.ocrText ?? "").toLocaleLowerCase().includes(query))
+          : pages;
+        count.textContent = `${filteredPages.length} / ${pages.length} ${t.count}`;
+        const back = document.createElement("button");
+        back.className = "secondary document-back";
+        back.type = "button";
+        back.textContent = locale === "zh-CN" ? "← 返回文档列表" : "← All documents";
+        back.addEventListener("click", () => {
+          selectedDocumentId = null;
+          void refreshLibrary();
+        });
+        grid.append(back);
+        const heading = document.createElement("div");
+        heading.className = "document-detail-heading";
+        const title = document.createElement("h3");
+        title.textContent = document.title;
+        const subtitle = document.createElement("p");
+        subtitle.textContent = locale === "zh-CN" ? `${pages.length} 个页面` : `${pages.length} pages`;
+        heading.append(title, subtitle);
+        grid.append(heading);
+        if (filteredPages.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const description = document.createElement("p");
+          description.textContent = pages.length ? t.noSearchResults : (locale === "zh-CN" ? "这份文档还没有页面。" : "This document has no pages yet.");
+          empty.append(description);
+          grid.append(empty);
+        } else {
+          filteredPages.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
+        }
+        return;
+      }
+    }
+    count.textContent = `${documents.length} ${locale === "zh-CN" ? "份文档" : "documents"} · ${images.length} ${t.count}`;
+    if (documents.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
       const heading = document.createElement("h3");
-      heading.textContent = t.emptyTitle;
+      heading.textContent = locale === "zh-CN" ? "还没有文档" : "No documents yet";
       const description = document.createElement("p");
       description.textContent = t.emptyText;
       empty.append(heading, description);
       grid.append(empty);
       return;
     }
-    if (filteredImages.length === 0) {
+    const visibleDocuments = documents.filter((item) => {
+      if (!query) return true;
+      return item.title.toLocaleLowerCase().includes(query) ||
+        images.some((record) => record.documentId === item.id &&
+          (record.name.toLocaleLowerCase().includes(query) ||
+           (record.ocrText ?? "").toLocaleLowerCase().includes(query)));
+    });
+    if (visibleDocuments.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
       const description = document.createElement("p");
@@ -592,7 +641,31 @@ async function refreshLibrary(): Promise<void> {
       grid.append(empty);
       return;
     }
-    filteredImages.forEach((record) => grid.append(createImageCard(record, t, ocrLanguage)));
+    visibleDocuments.forEach((item) => {
+      const pages = images.filter((record) => record.documentId === item.id);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "document-card";
+      const preview = document.createElement("span");
+      preview.className = "document-card-icon";
+      preview.textContent = "▤";
+      const info = document.createElement("span");
+      info.className = "document-card-info";
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const meta = document.createElement("small");
+      meta.textContent = `${pages.length} ${locale === "zh-CN" ? "页" : "pages"} · ${new Date(item.updatedAt).toLocaleDateString(locale)}`;
+      info.append(title, meta);
+      const arrow = document.createElement("span");
+      arrow.className = "document-card-arrow";
+      arrow.textContent = "›";
+      card.append(preview, info, arrow);
+      card.addEventListener("click", () => {
+        selectedDocumentId = item.id;
+        void refreshLibrary();
+      });
+      grid.append(card);
+    });
   } catch (error) {
     console.error(error);
     setStatus(t.importError);
@@ -673,7 +746,8 @@ function render(): void {
     button.disabled = true;
     setStatus(t.pdfPreparing);
     try {
-      const records = await getImages();
+      const records = selectedDocumentId ? await getDocumentImages(selectedDocumentId) : await getImages();
+      if (records.length === 0) throw new Error("No pages to export.");
       for (let index = 0; index < records.length; index++) {
         const record = records[index];
         if (record.ocrUpdatedAt) continue;
