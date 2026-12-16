@@ -298,3 +298,5 @@ html[data-theme=system]{color-scheme:light}
   .guide-actions > div { justify-content: flex-end; }
   .guide-actions > button { align-self: flex-start; }
 }
+
+.guide-welcome { margin: 13px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
