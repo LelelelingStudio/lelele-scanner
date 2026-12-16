@@ -1,5 +1,5 @@
 import "./styles.css";
-import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, reorderDocumentPages, updateDocumentTitle, type LocalImage } from "./storage";
+import { createDocument, deleteDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, reorderDocumentPages, updateDocumentTitle, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -37,6 +37,9 @@ const copy = {
     emptyText: "选择一张或多张 JPG、PNG、WebP 等图片，开始建立你的本地文档库。",
     count: "张图片",
     delete: "删除",
+    deleteDocument: "删除文档",
+    confirmDeleteDocument: "确定删除这份文档及其中的所有页面吗？此操作无法撤销。",
+    documentDeleted: "文档及其页面已删除。",
     download: "下载原图",
     language: "语言",
     theme: "主题",
@@ -100,6 +103,9 @@ const copy = {
     emptyText: "Choose one or more JPG, PNG, WebP, or other image files to start your local library.",
     count: "image(s)",
     delete: "Delete",
+    deleteDocument: "Delete document",
+    confirmDeleteDocument: "Delete this document and all its pages? This cannot be undone.",
+    documentDeleted: "Document and its pages deleted.",
     download: "Download original",
     language: "Language",
     theme: "Theme",
@@ -749,6 +755,8 @@ async function refreshLibrary(): Promise<void> {
     }
     visibleDocuments.forEach((item) => {
       const pages = images.filter((record) => record.documentId === item.id);
+      const wrapper = document.createElement("article");
+      wrapper.className = "document-card-wrapper";
       const card = document.createElement("button");
       card.type = "button";
       card.className = "document-card";
@@ -760,7 +768,9 @@ async function refreshLibrary(): Promise<void> {
       const title = document.createElement("strong");
       title.textContent = item.title;
       const meta = document.createElement("small");
-      meta.textContent = `${pages.length} ${locale === "zh-CN" ? "页" : "pages"} · ${new Date(item.updatedAt).toLocaleDateString(locale)}`;
+      const pageLabel = locale === "zh-CN" ? "页" : "pages";
+      const emptyLabel = locale === "zh-CN" ? " · 空文档" : " · Empty document";
+      meta.textContent = `${pages.length} ${pageLabel}${pages.length === 0 ? emptyLabel : ""} · ${new Date(item.updatedAt).toLocaleDateString(locale)}`;
       info.append(title, meta);
       const arrow = document.createElement("span");
       arrow.className = "document-card-arrow";
@@ -770,7 +780,26 @@ async function refreshLibrary(): Promise<void> {
         selectedDocumentId = item.id;
         void refreshLibrary();
       });
-      grid.append(card);
+      const removeDocument = document.createElement("button");
+      removeDocument.type = "button";
+      removeDocument.className = "small-button danger document-delete";
+      removeDocument.textContent = t.deleteDocument;
+      removeDocument.addEventListener("click", async () => {
+        if (!window.confirm(t.confirmDeleteDocument)) return;
+        removeDocument.disabled = true;
+        try {
+          await deleteDocument(item.id);
+          if (selectedDocumentId === item.id) selectedDocumentId = null;
+          setStatus(t.documentDeleted);
+          await refreshLibrary();
+        } catch (error) {
+          console.error(error);
+          setStatus(t.deleteError);
+          removeDocument.disabled = false;
+        }
+      });
+      wrapper.append(card, removeDocument);
+      grid.append(wrapper);
     });
   } catch (error) {
     console.error(error);
