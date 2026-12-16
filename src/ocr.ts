@@ -42,6 +42,7 @@ export async function recognizeImage(
     await worker.terminate();
   };
 
+  let abortHandler: (() => void) | undefined;
   try {
     if (signal?.aborted) throw new DOMException("OCR cancelled.", "AbortError");
     const recognition = worker.recognize(image, {}, { blocks: true });
@@ -49,10 +50,11 @@ export async function recognizeImage(
       ? await Promise.race([
           recognition,
           new Promise<never>((_, reject) => {
-            signal.addEventListener("abort", () => {
+            abortHandler = () => {
               void terminate();
               reject(new DOMException("OCR cancelled.", "AbortError"));
-            }, { once: true });
+            };
+            signal.addEventListener("abort", abortHandler, { once: true });
           })
         ])
       : await recognition;
@@ -62,6 +64,7 @@ export async function recognizeImage(
       .map((line) => ({ text: line.text.trim(), left: line.bbox.x0, top: line.bbox.y0, right: line.bbox.x1, bottom: line.bbox.y1 }));
     return { text: result.data.text.trim(), lines };
   } finally {
+    if (signal && abortHandler) signal.removeEventListener("abort", abortHandler);
     await terminate();
   }
 }
