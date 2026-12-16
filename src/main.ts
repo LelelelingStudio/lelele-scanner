@@ -26,6 +26,8 @@ const copy = {
     cameraEdgeHint: "将纸张完整放入画面，尽量让背景与纸张形成明显反差。轮廓提示为实验功能。",
     import: "导入图片",
     addPages: "添加页面",
+    importHint: "一次选择多张图片，会自动整理成一份文档。打开文档后，可以继续添加页面。",
+    addPagesHint: "选择的图片会添加到当前这份文档中。",
     renameDocument: "重命名",
     movePageUp: "上移",
     movePageDown: "下移",
@@ -115,6 +117,8 @@ const copy = {
     cameraEdgeHint: "Fit the whole page in view. A contrasting background helps. Edge highlighting is experimental.",
     import: "Import images",
     addPages: "Add pages",
+    importHint: "Select multiple images to group them into one document. Open a document to add more pages to it.",
+    addPagesHint: "Selected images will be added to this document.",
     renameDocument: "Rename",
     movePageUp: "Move up",
     movePageDown: "Move down",
@@ -703,6 +707,8 @@ async function refreshLibrary(): Promise<void> {
         const scanButton = document.querySelector<HTMLButtonElement>("#scan");
         if (importButton) importButton.textContent = t.addPages;
         if (scanButton) scanButton.textContent = t.scanMore;
+        const importHint = document.querySelector<HTMLParagraphElement>("#import-hint");
+        if (importHint) importHint.textContent = t.addPagesHint;
         const back = document.createElement("button");
         back.className = "secondary document-back";
         back.type = "button";
@@ -804,6 +810,8 @@ async function refreshLibrary(): Promise<void> {
     const scanButton = document.querySelector<HTMLButtonElement>("#scan");
     if (importButton) importButton.textContent = t.import;
     if (scanButton) scanButton.textContent = t.scan;
+    const importHint = document.querySelector<HTMLParagraphElement>("#import-hint");
+    if (importHint) importHint.textContent = t.importHint;
     count.textContent = `${documents.length} ${locale === "zh-CN" ? "份文档" : "documents"} · ${images.length} ${t.count}`;
     const exportButton = document.querySelector<HTMLButtonElement>("#export-pdf");
     if (exportButton) {
@@ -957,6 +965,7 @@ function render(): void {
             
             <input id="files" type="file" accept="image/*" multiple hidden>
           </div>
+          <p class="action-hint" id="import-hint">${t.importHint}</p>
           <p class="status" id="status" aria-live="polite"></p>
           <section class="camera-panel hidden" id="camera-panel" aria-label="${t.cameraTitle}">
             <div class="camera-panel-heading"><h2>${t.cameraTitle}</h2><button class="small-button" id="camera-close" type="button">${t.cameraClose}</button></div>
