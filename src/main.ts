@@ -581,9 +581,9 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
     }
   });
 
+  const orderControls = document.createElement("div");
+  orderControls.className = "page-order-controls";
   if (pageOrder) {
-    const orderControls = document.createElement("div");
-    orderControls.className = "page-order-controls";
     const pageNumber = document.createElement("span");
     pageNumber.className = "page-number";
     pageNumber.textContent = locale === "zh-CN" ? `第 ${pageOrder.index + 1} 页` : `Page ${pageOrder.index + 1}`;
