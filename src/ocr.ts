@@ -22,8 +22,10 @@ export interface RecognizedLine {
 export async function recognizeImage(
   image: Blob,
   language: OcrLanguage = "chi_sim+eng",
-  onProgress?: (progress: OcrProgress) => void
+  onProgress?: (progress: OcrProgress) => void,
+  signal?: AbortSignal
 ): Promise<{ text: string; lines: RecognizedLine[] }> {
+  if (signal?.aborted) throw new DOMException("OCR cancelled.", "AbortError");
   const worker = await createWorker(language, 1, {
     logger: (message) => {
       onProgress?.({
@@ -34,7 +36,19 @@ export async function recognizeImage(
   });
 
   try {
-    const result = await worker.recognize(image, {}, { blocks: true });
+    if (signal?.aborted) throw new DOMException("OCR cancelled.", "AbortError");
+    const recognition = worker.recognize(image, {}, { blocks: true });
+    const result = signal
+      ? await Promise.race([
+          recognition,
+          new Promise<never>((_, reject) => {
+            signal.addEventListener("abort", () => {
+              void worker.terminate();
+              reject(new DOMException("OCR cancelled.", "AbortError"));
+            }, { once: true });
+          })
+        ])
+      : await recognition;
     const lines = (result.data.blocks ?? [])
       .flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines))
       .filter((line) => line.text.trim().length > 0)
