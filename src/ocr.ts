@@ -35,11 +35,10 @@ export async function recognizeImage(
     }
   });
 
-  let terminated = false;
-  const terminate = async (): Promise<void> => {
-    if (terminated) return;
-    terminated = true;
-    await worker.terminate();
+  let termination: Promise<void> | null = null;
+  const terminate = (): Promise<void> => {
+    termination ??= worker.terminate();
+    return termination;
   };
 
   let abortHandler: (() => void) | undefined;
