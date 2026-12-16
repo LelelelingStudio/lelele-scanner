@@ -123,6 +123,33 @@ export async function getDocuments(): Promise<LocalDocument[]> {
   }
 }
 
+export async function updateDocumentTitle(id: string, title: string): Promise<void> {
+  const normalizedTitle = title.trim();
+  if (!normalizedTitle) throw new Error("Document title cannot be empty.");
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(DOCUMENT_STORE_NAME, "readwrite");
+      const store = transaction.objectStore(DOCUMENT_STORE_NAME);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const record = request.result as LocalDocument | undefined;
+        if (!record) {
+          transaction.abort();
+          return;
+        }
+        store.put({ ...record, title: normalizedTitle, updatedAt: Date.now() });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not read document."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not rename document."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Document rename was cancelled."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export async function getDocumentImages(documentId: string): Promise<LocalImage[]> {
   const database = await openDatabase();
   try {
