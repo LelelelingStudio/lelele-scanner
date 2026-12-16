@@ -582,6 +582,11 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   });
 
   if (pageOrder) {
+    const orderControls = document.createElement("div");
+    orderControls.className = "page-order-controls";
+    const pageNumber = document.createElement("span");
+    pageNumber.className = "page-number";
+    pageNumber.textContent = locale === "zh-CN" ? `第 ${pageOrder.index + 1} 页` : `Page ${pageOrder.index + 1}`;
     const moveUp = document.createElement("button");
     moveUp.className = "small-button";
     moveUp.type = "button";
@@ -622,7 +627,7 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
         moveDown.disabled = false;
       }
     });
-    actions.append(moveUp, moveDown);
+    orderControls.append(pageNumber, moveUp, moveDown);
   }
 
   const advancedActions = document.createElement("details");
@@ -632,7 +637,8 @@ function createImageCard(record: LocalImage, t: typeof copy[Locale], language: O
   advancedActions.append(advancedSummary);
   actions.append(download, rotateLeft, rotateRight, flipHorizontal, flipVertical, recognize, remove);
   advancedActions.append(actions);
-  card.append(preview, details, advancedActions);
+  if (pageOrder) card.append(preview, details, orderControls, advancedActions);
+  else card.append(preview, details, advancedActions);
 
   if (record.ocrText) {
     const result = document.createElement("section");
