@@ -109,7 +109,8 @@ async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:str
   if(!records.length) throw new Error("There are no images to export.");
   const pages:PdfPageImage[]=[]; for(const record of records) pages.push(await preparePage(record));
   const blob=buildPdf(pages), url=URL.createObjectURL(blob), link=document.createElement("a");
-  const safeTitle=documentTitle?.trim().replace(/[\\/:*?"<>|\\u0000-\\u001f]/g,"-").replace(/[. ]+$/g,"").slice(0,80);\n  link.href=url;link.download=`${safeTitle || `lelele-scanner-${suffix}`}-${new Date().toISOString().slice(0,10)}.pdf`;
+  const safeTitle=documentTitle?.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/[. ]+$/g,"").slice(0,80);
+  link.href=url;link.download=`${safeTitle || `lelele-scanner-${suffix}`}-${new Date().toISOString().slice(0,10)}.pdf`;
   document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function exportImagesToPdf(records:LocalImage[]):Promise<void>{await downloadPdf(records,"images");}
