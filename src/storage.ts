@@ -241,7 +241,7 @@ export async function reorderDocumentPages(documentId: string, pageIds: string[]
   }
 }
 
-export async function saveImages(files: File[], documentId?: string): Promise<LocalImage[]> {
+export async function saveImages(files: File[], documentId?: string, newDocumentTitle?: string): Promise<LocalImage[]> {
   const database = await openDatabase();
   const now = Date.now();
   const targetDocumentId = documentId ?? makeId();
@@ -281,7 +281,7 @@ export async function saveImages(files: File[], documentId?: string): Promise<Lo
       } else {
         const document: LocalDocument = {
           id: targetDocumentId,
-          title: files.length > 1 ? "导入的文档" : files[0]?.name ?? "导入的文档",
+          title: files.length > 1 ? newDocumentTitle ?? "Imported document" : files[0]?.name ?? newDocumentTitle ?? "Imported document",
           createdAt: now,
           updatedAt: now,
           pageIds: []
