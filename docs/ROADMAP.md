@@ -42,7 +42,8 @@
 - [x] Local multi-image PDF export with saved rotation and flip settings
 - [x] Searchable PDF text layer using locally stored OCR text and line positions
 - [ ] TXT and image export
-- [ ] Versioned .lelelescanner container
+- [x] Versioned `.lelelescanner` JSON backup with document metadata, original images, OCR results, and page settings
+- [x] Restore backups as additional documents without overwriting existing records
 - [ ] Import validation and recovery
 
 ## Phase 7 — Advanced scanning
