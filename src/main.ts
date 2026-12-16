@@ -1080,13 +1080,21 @@ function render(): void {
       for (let index = 0; index < records.length; index++) {
         const record = records[index];
         if (record.ocrUpdatedAt) continue;
-        setStatus(`${t.ocrLoading} (${index + 1}/${records.length})`);
-        const result = await recognizeImage(record.blob, ocrLanguage);
+        setStatus(`${t.recognizing} ${index + 1}/${records.length}`);
+        const result = await recognizeImage(record.blob, ocrLanguage, (progress) => {
+          if (progress.status === "recognizing text") {
+            const percent = Math.round(progress.progress * 100);
+            setStatus(`${t.recognizing} ${index + 1}/${records.length} · ${percent}%`);
+          } else {
+            setStatus(t.ocrLoading);
+          }
+        });
         await saveImageOcr(record.id, result.text, ocrLanguage, result.lines);
         record.ocrText = result.text;
         record.ocrLines = result.lines;
         record.ocrUpdatedAt = Date.now();
       }
+      setStatus(t.pdfSearchablePreparing);
       await exportSearchablePdf(records);
       setStatus(t.pdfSearchableDone);
     } catch (error) {
