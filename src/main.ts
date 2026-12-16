@@ -1106,7 +1106,10 @@ function render(): void {
         record.ocrUpdatedAt = Date.now();
       }
       setStatus(t.pdfSearchablePreparing);
-      await exportSearchablePdf(records);
+      const exportTitle = selectedDocumentId
+        ? (await getDocuments()).find((item) => item.id === selectedDocumentId)?.title
+        : undefined;
+      await exportSearchablePdf(records, exportTitle);
       setStatus(t.pdfSearchableDone);
     } catch (error) {
       console.error(error);
