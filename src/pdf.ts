@@ -126,21 +126,24 @@ function buildPdf(pages: PdfPageImage[]): Blob {
   table+=`trailer\n<< /Size ${count+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`; append(ascii(table));
   return new Blob(chunks.map((chunk) => chunk.buffer as ArrayBuffer),{type:"application/pdf"});
 }
-async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:string,onProgress?:(current:number,total:number)=>void):Promise<void>{
+async function downloadPdf(records:LocalImage[],suffix:string,documentTitle?:string,onProgress?:(current:number,total:number)=>void,signal?:AbortSignal):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
   const pages:PdfPageImage[]=[];
   for(let index=0;index<records.length;index++){
+    if(signal?.aborted) throw new DOMException("PDF export cancelled.","AbortError");
     onProgress?.(index+1,records.length);
     pages.push(await preparePage(records[index]));
   }
+  if(signal?.aborted) throw new DOMException("PDF export cancelled.","AbortError");
   const blob=buildPdf(pages), url=URL.createObjectURL(blob), link=document.createElement("a");
   const safeTitle=documentTitle?.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/[. ]+$/g,"").slice(0,80);
   link.href=url;link.download=`${safeTitle || `lelele-scanner-${suffix === "searchable" ? "all-documents" : suffix}`}-${new Date().toISOString().slice(0,10)}.pdf`;
   document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function exportImagesToPdf(records:LocalImage[]):Promise<void>{await downloadPdf(records,"images");}
-export async function exportSearchablePdf(records:LocalImage[],documentTitle?:string,onProgress?:(current:number,total:number)=>void):Promise<void>{
+export async function exportSearchablePdf(records:LocalImage[],documentTitle?:string,onProgress?:(current:number,total:number)=>void,signal?:AbortSignal):Promise<void>{
   if(!records.length) throw new Error("There are no images to export.");
   if(records.some(r=>!r.ocrUpdatedAt)) throw new Error("Run OCR on every image before exporting a searchable PDF.");
-  await downloadPdf(records,"searchable",documentTitle,onProgress);
+  if(signal?.aborted) throw new DOMException("PDF export cancelled.","AbortError");
+  await downloadPdf(records,"searchable",documentTitle,onProgress,signal);
 }
