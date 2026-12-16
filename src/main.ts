@@ -853,7 +853,22 @@ async function refreshLibrary(): Promise<void> {
       card.className = "document-card";
       const preview = document.createElement("span");
       preview.className = "document-card-icon";
-      preview.textContent = "▤";
+      if (pages.length > 0) {
+        const thumbnail = document.createElement("img");
+        thumbnail.className = "document-card-thumbnail";
+        thumbnail.alt = "";
+        const thumbnailUrl = URL.createObjectURL(pages[0].blob);
+        imageUrls.push(thumbnailUrl);
+        thumbnail.src = thumbnailUrl;
+        preview.append(thumbnail);
+        const pageCount = document.createElement("span");
+        pageCount.className = "document-card-page-count";
+        pageCount.textContent = String(pages.length);
+        preview.append(pageCount);
+      } else {
+        preview.textContent = "▤";
+        preview.setAttribute("aria-hidden", "true");
+      }
       const info = document.createElement("span");
       info.className = "document-card-info";
       const title = document.createElement("strong");
