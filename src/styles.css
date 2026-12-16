@@ -193,3 +193,28 @@ html[data-theme=system]{color-scheme:light}
 .document-title-editor input:focus {
   outline: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
 }
+
+
+/* Document list actions */
+.document-card-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.document-card-wrapper .document-card {
+  flex: 1;
+  min-width: 0;
+}
+.document-card-wrapper .document-delete {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+@media (max-width: 560px) {
+  .document-card-wrapper { gap: 6px; }
+  .document-card-wrapper .document-delete {
+    max-width: 78px;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
