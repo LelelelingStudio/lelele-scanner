@@ -218,3 +218,83 @@ html[data-theme=system]{color-scheme:light}
     line-height: 1.35;
   }
 }
+
+
+/* First-run onboarding */
+.guide-help { min-height: 34px; white-space: nowrap; }
+.guide-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(10 16 28 / 58%);
+  backdrop-filter: blur(5px);
+}
+.guide-backdrop.hidden { display: none; }
+.guide-dialog {
+  width: min(100%, 470px);
+  padding: 27px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
+}
+.guide-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+}
+.guide-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 21px;
+  cursor: pointer;
+}
+.guide-step {
+  margin: 22px 0 9px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.guide-progress { display: flex; gap: 6px; margin-bottom: 21px; }
+.guide-progress span {
+  width: 27px;
+  height: 4px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.guide-progress span.active { background: var(--accent); }
+.guide-dialog h2 { margin: 0 0 10px; font-size: 23px; letter-spacing: -.5px; }
+.guide-description { min-height: 76px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.85; }
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 25px;
+}
+.guide-actions > div { display: flex; gap: 8px; }
+.guide-actions button { min-height: 39px; padding: 9px 13px; border-radius: 9px; font-size: 11px; cursor: pointer; }
+.guide-actions button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 560px) {
+  .shell { padding-inline: 18px; }
+  .topbar { height: auto; min-height: 74px; gap: 12px; }
+  .controls { flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+  .controls label { gap: 4px; }
+  .controls select { max-width: 112px; padding: 7px 5px; }
+  .guide-dialog { padding: 22px 19px; }
+  .guide-description { min-height: 95px; }
+  .guide-actions { align-items: stretch; flex-direction: column-reverse; }
+  .guide-actions > div { justify-content: flex-end; }
+  .guide-actions > button { align-self: flex-start; }
+}
