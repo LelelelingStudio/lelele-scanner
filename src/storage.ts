@@ -433,3 +433,156 @@ export async function deleteDocument(id: string): Promise<void> {
     database.close();
   }
 }
+
+
+interface BackupImage {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  createdAt: number;
+  documentId?: string;
+  ocrText?: string;
+  ocrLanguage?: string;
+  ocrUpdatedAt?: number;
+  ocrLines?: LocalImage["ocrLines"];
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  data: string;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+export async function createBackupBlob(): Promise<Blob> {
+  const [documents, images] = await Promise.all([getDocuments(), getImages()]);
+  const backupImages: BackupImage[] = await Promise.all(images.map(async (image) => ({
+    id: image.id,
+    name: image.name,
+    type: image.type,
+    size: image.size,
+    createdAt: image.createdAt,
+    documentId: image.documentId,
+    ocrText: image.ocrText,
+    ocrLanguage: image.ocrLanguage,
+    ocrUpdatedAt: image.ocrUpdatedAt,
+    ocrLines: image.ocrLines,
+    rotation: image.rotation,
+    flipX: image.flipX,
+    flipY: image.flipY,
+    data: bytesToBase64(new Uint8Array(await image.blob.arrayBuffer()))
+  })));
+  return new Blob([JSON.stringify({
+    format: "lelele-scanner-backup",
+    version: 1,
+    createdAt: new Date().toISOString(),
+    documents,
+    images: backupImages
+  })], { type: "application/vnd.lelele-scanner.backup+json" });
+}
+
+/** Restore a validated backup as additional documents; existing local data is never overwritten. */
+export async function restoreBackupFile(file: File): Promise<{ documents: number; images: number }> {
+  const MAX_BACKUP_SIZE = 256 * 1024 * 1024;
+  if (file.size <= 0 || file.size > MAX_BACKUP_SIZE) {
+    throw new Error("Backup file is empty or exceeds the 256 MB import limit.");
+  }
+  const parsed: unknown = JSON.parse(await file.text());
+  if (!parsed || typeof parsed !== "object") throw new Error("Invalid backup file.");
+  const source = parsed as Record<string, unknown>;
+  if (source.format !== "lelele-scanner-backup" || source.version !== 1 ||
+      !Array.isArray(source.documents) || !Array.isArray(source.images)) {
+    throw new Error("Unsupported or invalid backup format.");
+  }
+
+  const sourceDocuments = source.documents as Array<Record<string, unknown>>;
+  const sourceImages = source.images as Array<Record<string, unknown>>;
+  if (sourceDocuments.length > 10000 || sourceImages.length > 100000) {
+    throw new Error("Backup contains too many records.");
+  }
+  const documentIds = new Map<string, string>();
+  const documents: LocalDocument[] = sourceDocuments.map((item) => {
+    if (typeof item.id !== "string" || typeof item.title !== "string" ||
+        !Array.isArray(item.pageIds) || !item.pageIds.every((id) => typeof id === "string")) {
+      throw new Error("Backup contains an invalid document record.");
+    }
+    const id = makeId();
+    documentIds.set(item.id, id);
+    return {
+      id,
+      title: item.title.slice(0, 100) || "Restored document",
+      createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
+      updatedAt: Date.now(),
+      pageIds: []
+    };
+  });
+
+  const images: LocalImage[] = sourceImages.map((item) => {
+    if (typeof item.name !== "string" || typeof item.type !== "string" ||
+        typeof item.data !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)) {
+      throw new Error("Backup contains an invalid image record.");
+    }
+    const bytes = base64ToBytes(item.data);
+    const sourceDocumentId = typeof item.documentId === "string" ? item.documentId : undefined;
+    const documentId = sourceDocumentId ? documentIds.get(sourceDocumentId) : undefined;
+    if (sourceDocumentId && !documentId) throw new Error("Backup references a missing document.");
+    return {
+      id: makeId(),
+      name: item.name.slice(0, 255),
+      type: item.type.slice(0, 128) || "application/octet-stream",
+      size: bytes.byteLength,
+      createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
+      blob: new Blob([bytes], { type: typeof item.type === "string" ? item.type : "application/octet-stream" }),
+      documentId,
+      ...(typeof item.ocrText === "string" ? { ocrText: item.ocrText } : {}),
+      ...(typeof item.ocrLanguage === "string" ? { ocrLanguage: item.ocrLanguage } : {}),
+      ...(typeof item.ocrUpdatedAt === "number" ? { ocrUpdatedAt: item.ocrUpdatedAt } : {}),
+      ...(Array.isArray(item.ocrLines) ? { ocrLines: item.ocrLines as LocalImage["ocrLines"] } : {}),
+      ...(typeof item.rotation === "number" ? { rotation: ((item.rotation % 360) + 360) % 360 } : {}),
+      ...(typeof item.flipX === "boolean" ? { flipX: item.flipX } : {}),
+      ...(typeof item.flipY === "boolean" ? { flipY: item.flipY } : {})
+    };
+  });
+
+  const imageIdsBySource = new Map<string, string>();
+  sourceImages.forEach((item, index) => {
+    if (typeof item.id === "string") imageIdsBySource.set(item.id, images[index].id);
+  });
+  documents.forEach((document, index) => {
+    const sourcePageIds = sourceDocuments[index].pageIds as string[];
+    document.pageIds = sourcePageIds.map((id) => imageIdsBySource.get(id)).filter((id): id is string => Boolean(id));
+    images.filter((image) => image.documentId === document.id && !document.pageIds.includes(image.id))
+      .forEach((image) => document.pageIds.push(image.id));
+  });
+
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction([STORE_NAME, DOCUMENT_STORE_NAME], "readwrite");
+      const imageStore = transaction.objectStore(STORE_NAME);
+      const documentStore = transaction.objectStore(DOCUMENT_STORE_NAME);
+      documents.forEach((document) => documentStore.add(document));
+      images.forEach((image) => imageStore.add(image));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not restore backup."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Backup restore was cancelled."));
+    });
+  } finally {
+    database.close();
+  }
+  return { documents: documents.length, images: images.length };
+}
