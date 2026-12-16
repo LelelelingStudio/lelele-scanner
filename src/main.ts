@@ -35,6 +35,8 @@ const copy = {
     library: "我的文档",
     emptyTitle: "这里还没有图片",
     emptyText: "选择一张或多张 JPG、PNG、WebP 等图片，开始建立你的本地文档库。",
+    chooseImages: "选择图片开始",
+    nothingToExport: "添加页面后即可导出 PDF。",
     count: "张图片",
     delete: "删除",
     deleteDocument: "删除文档",
@@ -105,6 +107,8 @@ const copy = {
     library: "My documents",
     emptyTitle: "No images yet",
     emptyText: "Choose one or more JPG, PNG, WebP, or other image files to start your local library.",
+    chooseImages: "Choose images to get started",
+    nothingToExport: "Add pages before exporting a PDF.",
     count: "image(s)",
     delete: "Delete",
     deleteDocument: "Delete document",
@@ -641,6 +645,11 @@ async function refreshLibrary(): Promise<void> {
               (record.ocrText ?? "").toLocaleLowerCase().includes(query))
           : pages;
         count.textContent = `${filteredPages.length} / ${pages.length} ${t.count}`;
+        const exportButton = document.querySelector<HTMLButtonElement>("#export-pdf");
+        if (exportButton) {
+          exportButton.disabled = pages.length === 0;
+          exportButton.title = pages.length === 0 ? t.nothingToExport : "";
+        }
         const importButton = document.querySelector<HTMLButtonElement>("#import");
         const scanButton = document.querySelector<HTMLButtonElement>("#scan");
         if (importButton) importButton.textContent = t.addPages;
@@ -747,6 +756,11 @@ async function refreshLibrary(): Promise<void> {
     if (importButton) importButton.textContent = t.import;
     if (scanButton) scanButton.textContent = t.scan;
     count.textContent = `${documents.length} ${locale === "zh-CN" ? "份文档" : "documents"} · ${images.length} ${t.count}`;
+    const exportButton = document.querySelector<HTMLButtonElement>("#export-pdf");
+    if (exportButton) {
+      exportButton.disabled = images.length === 0;
+      exportButton.title = images.length === 0 ? t.nothingToExport : "";
+    }
     if (documents.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
@@ -754,7 +768,14 @@ async function refreshLibrary(): Promise<void> {
       heading.textContent = locale === "zh-CN" ? "还没有文档" : "No documents yet";
       const description = document.createElement("p");
       description.textContent = t.emptyText;
-      empty.append(heading, description);
+      const chooseImages = document.createElement("button");
+      chooseImages.type = "button";
+      chooseImages.className = "primary";
+      chooseImages.textContent = t.chooseImages;
+      chooseImages.addEventListener("click", () => {
+        document.querySelector<HTMLInputElement>("#files")?.click();
+      });
+      empty.append(heading, description, chooseImages);
       grid.append(empty);
       return;
     }
