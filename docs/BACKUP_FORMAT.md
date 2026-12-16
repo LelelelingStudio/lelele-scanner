@@ -1,23 +1,24 @@
-# .lelelescanner backup format — design
+# .lelelescanner backup format — version 1
 
-The `.lelelescanner` extension identifies a versioned application backup container. It is not a renamed ZIP file.
+The `.lelelescanner` extension identifies a versioned JSON backup file. Version 1 is not a ZIP archive and does not compress or encrypt image data.
 
-## Planned container fields
-- Fixed magic bytes
-- Container format version
-- Compression identifier
-- Manifest length and manifest
-- Data block table with offsets, lengths, media types, and logical identifiers
-- Data blocks for document metadata, pages, original images, processed images, thumbnails, edit states, and OCR results
-- Integrity digests
+## Top-level fields
 
-## Requirements
-- Define byte order and maximum lengths before implementation.
-- Reject path traversal, duplicate logical IDs, invalid offsets, oversized manifests, and decompression bombs.
-- Validate every block before importing.
-- Import transactionally; do not partially overwrite existing user data.
-- Map external IDs to newly generated local IDs.
-- Handle unknown optional fields safely and reject unsupported required versions.
-- Provide recovery reports for damaged archives.
+- `format`: fixed identifier, `lelele-scanner-backup`.
+- `version`: integer format version; currently `1`.
+- `createdAt`: ISO 8601 creation timestamp.
+- `documents`: document metadata and ordered page IDs.
+- `images`: original image metadata, base64 image bytes, OCR text and line boxes, and non-destructive orientation settings.
 
-SHA-256 detects accidental corruption; it does not encrypt data or authenticate the sender. Encryption, if added, requires a separate authenticated-encryption and key-derivation design.
+## Restore behavior
+
+- Restore validates the format identifier, version, record counts, required fields, and encoded image data.
+- Imported document and image IDs are regenerated locally.
+- Restored documents are added alongside existing documents; existing records are not overwritten.
+- The current importer rejects files larger than 256 MiB.
+- The backup is a portable copy, not an encrypted vault. Anyone who obtains the file may be able to read its contents. Store it securely.
+- Version 1 stores image bytes as base64 in JSON. This is simple and portable, but increases file size and memory use. A future container version may add streaming, compression, and integrity digests.
+
+## Compatibility
+
+Unknown versions and invalid required fields must be rejected. Future versions must preserve the additive-restore invariant and must not silently discard original image data.
