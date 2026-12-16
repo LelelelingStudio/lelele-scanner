@@ -189,7 +189,11 @@ const storedLocale = localStorage.getItem("lelele-locale");
 let localePreference: LocalePreference = storedLocale === "zh-CN" || storedLocale === "en-US" ? storedLocale : "auto";
 function detectLocale(): Locale {
   const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return languages.some((language) => language.toLowerCase().startsWith("zh")) ? "zh-CN" : "en-US";
+  const preferred = languages.find((language) => {
+    const normalized = language.toLowerCase();
+    return normalized.startsWith("zh") || normalized.startsWith("en");
+  });
+  return preferred?.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
 }
 let locale: Locale = localePreference === "auto" ? detectLocale() : localePreference;
 const storedTheme = localStorage.getItem("lelele-theme");
