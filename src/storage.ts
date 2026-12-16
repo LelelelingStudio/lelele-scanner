@@ -410,3 +410,26 @@ export async function deleteImage(id: string): Promise<void> {
     database.close();
   }
 }
+
+export async function deleteDocument(id: string): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction([STORE_NAME, DOCUMENT_STORE_NAME], "readwrite");
+      const images = transaction.objectStore(STORE_NAME);
+      const request = images.getAll();
+      request.onsuccess = () => {
+        (request.result as LocalImage[])
+          .filter((record) => record.documentId === id)
+          .forEach((record) => images.delete(record.id));
+        transaction.objectStore(DOCUMENT_STORE_NAME).delete(id);
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not read document pages."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not delete document."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Document deletion was cancelled."));
+    });
+  } finally {
+    database.close();
+  }
+}
