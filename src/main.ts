@@ -1,5 +1,5 @@
 import "./styles.css";
-import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, type LocalDocument, type LocalImage } from "./storage";
+import { createDocument, deleteImage, getDocumentImages, getDocuments, getImages, saveImageOcr, saveImages, type LocalImage } from "./storage";
 import { recognizeImage, type OcrLanguage } from "./ocr";
 import { updateImageTransform } from "./storage";
 import { exportSearchablePdf } from "./pdf";
@@ -241,6 +241,7 @@ function stopCameraStream(): void {
 
 function closeCamera(): void {
   stopCameraStream();
+  activeCameraDocumentId = null;
   document.querySelector<HTMLElement>("#camera-panel")?.classList.add("hidden");
 }
 
@@ -574,8 +575,8 @@ async function refreshLibrary(): Promise<void> {
     const images = await getImages();
     const query = librarySearch.trim().toLocaleLowerCase();
     if (selectedDocumentId) {
-      const document = documents.find((item) => item.id === selectedDocumentId);
-      if (!document) selectedDocumentId = null;
+      const selectedDocument = documents.find((item) => item.id === selectedDocumentId);
+      if (!selectedDocument) selectedDocumentId = null;
       else {
         const pages = await getDocumentImages(selectedDocumentId);
         const filteredPages = query
@@ -595,7 +596,7 @@ async function refreshLibrary(): Promise<void> {
         const heading = document.createElement("div");
         heading.className = "document-detail-heading";
         const title = document.createElement("h3");
-        title.textContent = document.title;
+        title.textContent = selectedDocument.title;
         const subtitle = document.createElement("p");
         subtitle.textContent = locale === "zh-CN" ? `${pages.length} 个页面` : `${pages.length} pages`;
         heading.append(title, subtitle);
@@ -788,7 +789,7 @@ function render(): void {
     }
     setStatus(t.importing);
     try {
-      await saveImages(files);
+      await saveImages(files, selectedDocumentId ?? undefined);
       setStatus(t.imported.replace("{count}", String(files.length)));
       await refreshLibrary();
     } catch (error) {
