@@ -9,6 +9,8 @@ type Theme = "light" | "dark" | "system";
 
 const copy = {
   "zh-CN": {
+    pageDescription: "Lelele Scanner：注重隐私的本地文档扫描与管理工具。",
+    documentsLabel: "文档",
     eyebrow: "了了了岭工作室 · 开源项目",
     title: "你的本地文档工作台",
     intro: "导入纸质文件照片，在本地整理和管理。图片保存在当前浏览器中，不会上传到项目服务器。",
@@ -96,6 +98,8 @@ const copy = {
     rotateLeft: "向左旋转 90°", rotateRight: "向右旋转 90°", flipHorizontal: "水平翻转", flipVertical: "垂直翻转", transformSaved: "图像方向设置已保存在本地。",     exportPdf: "导出 PDF", exportSearchablePdf: "导出 PDF", moreActions: "更多操作", advancedSettings: "高级设置", pdfPreparing: "正在整理文档并生成 PDF…", pdfSearchablePreparing: "正在生成可搜索 PDF…", pdfDone: "PDF 已生成并开始下载。", pdfSearchableDone: "可搜索 PDF 已生成并开始下载。", pdfFailed: "PDF 导出失败，请检查图片是否可读取及设备存储空间。", pdfNeedsOcr: "请先识别所有图片，再导出可搜索 PDF。",
   },
   "en-US": {
+    pageDescription: "Lelele Scanner — privacy-first local document scanning and management.",
+    documentsLabel: "DOCUMENTS",
     eyebrow: "LELELELING STUDIO · OPEN SOURCE",
     title: "Your local document workspace",
     intro: "Import photos of paper documents and organize them locally. Images stay in this browser and are not uploaded to the project server.",
@@ -896,6 +900,9 @@ function render(): void {
   const t = copy[locale];
   document.documentElement.lang = locale;
   document.documentElement.dataset.theme = theme;
+  document.title = "Lelele Scanner";
+  const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (description) description.content = t.pageDescription;
   const app = document.querySelector<HTMLDivElement>("#app");
   if (!app) return;
 
@@ -929,7 +936,7 @@ function render(): void {
           </section>
         </section>
         <section class="library-section">
-          <div class="library-heading"><div><div class="eyebrow">DOCUMENTS</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><span id="image-count" class="image-count">…</span><button class="secondary export-library-button" id="export-pdf" type="button">${t.exportPdf}</button></div></div><details class="advanced-settings"><summary>${t.advancedSettings}</summary><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label></details>
+          <div class="library-heading"><div><div class="eyebrow">${t.documentsLabel}</div><h2>${t.library}</h2></div><div class="library-tools"><input class="library-search" id="image-search" type="search" placeholder="${t.searchPlaceholder}" aria-label="${t.searchPlaceholder}"><span id="image-count" class="image-count">…</span><button class="secondary export-library-button" id="export-pdf" type="button">${t.exportPdf}</button></div></div><details class="advanced-settings"><summary>${t.advancedSettings}</summary><label class="ocr-language-control"><span>${t.ocrLanguage}</span><select id="ocr-language"><option value="chi_sim+eng" ${ocrLanguage === "chi_sim+eng" ? "selected" : ""}>${t.mixedLanguage}</option><option value="chi_sim" ${ocrLanguage === "chi_sim" ? "selected" : ""}>${t.chineseOnly}</option><option value="eng" ${ocrLanguage === "eng" ? "selected" : ""}>${t.englishOnly}</option></select></label></details>
           <div class="image-grid" id="image-grid"></div>
         </section>
         <section class="privacy"><span>◎</span><div><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></div></section>
